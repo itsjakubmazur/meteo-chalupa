@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { TempCurve } from "../components/charts";
-import { Ledger, Notice, Row, Stripes } from "../components/ui";
+import { ChartSkeleton, Ledger, Notice, Row, Stripes, WindArrow } from "../components/ui";
 import { api } from "../lib/data";
 import { feelsLike, todayExtremes, todayPrecip, valueAgo } from "../lib/derive";
 import { addDays, ago, clock, dayLong, dayStart, num, pragueDay, temp, windDir } from "../lib/format";
@@ -30,8 +30,8 @@ export default function Now() {
 
   const diff = last?.temp_c != null && hourAgo != null ? last.temp_c - hourAgo : null;
   const diffText = diff === null ? null
-    : Math.abs(diff) < 0.05 ? "stejně jako před hodinou"
-    : `o ${num(Math.abs(diff))} °C ${diff > 0 ? "víc" : "míň"} než před hodinou`;
+    : Math.abs(diff) < 0.05 ? "za hodinu beze změny"
+    : `za hodinu o ${num(Math.abs(diff))} °C ${diff > 0 ? "tepleji" : "chladněji"}`;
 
   const pTrend = last?.pressure_hpa != null && p3h != null ? last.pressure_hpa - p3h : null;
   const pArrow = pTrend === null ? "" : pTrend > 0.5 ? "↗" : pTrend < -0.5 ? "↘" : "→";
@@ -52,7 +52,7 @@ export default function Now() {
 
       {offline && last && (
         <Notice tone="offline">
-          Stanice je offline od {Date.parse(last.obs_time) < dayStart(today) ? `${dayLong(pragueDay(Date.parse(last.obs_time)))} ${clock(last.obs_time)}` : clock(last.obs_time)}
+          Poslední data jsou z {Date.parse(last.obs_time) < dayStart(today) ? `${dayLong(pragueDay(Date.parse(last.obs_time)))} ${clock(last.obs_time)}` : clock(last.obs_time)}
         </Notice>
       )}
       {obsQ.stale && obsQ.fetchedAt && (
@@ -66,11 +66,12 @@ export default function Now() {
 
       {(last || obsQ.loading) && <section className="hero" aria-label="Aktuální teplota">
         <p className="big-temp">
-          {tNow === null ? "–" : num(tNow)}<span className="unit">°C</span>
+          {tNow === null ? <span className="ph" aria-label="Načítám" /> : num(tNow)}<span className="unit">°C</span>
         </p>
         {last && (
           <p className="hero-line">
-            pocitově {num(feels)}{diffText && <> · {diffText}</>}
+            pocitově {temp(feels)}
+            {diffText && <span className="trend"><span aria-hidden>{diff === null || Math.abs(diff) < 0.05 ? "→" : diff > 0 ? "↗" : "↘"}</span> {diffText}</span>}
           </p>
         )}
         {(min || max) && (
@@ -83,16 +84,15 @@ export default function Now() {
 
       <section className="block" aria-label="Posledních 30 dní">
         <Stripes from={stripeFrom} to={today} daily={dailyQ.data ?? []} label="Průměrná teplota posledních 30 dní"
-          onPick={(d) => nav(`/historie?v=den&d=${d}`)} />
-        <div className="stripe-legend"><span>před 30 dny</span><span>dnes</span></div>
+          legend={["před 30 dny", "dnes"]} onPick={(d) => nav(`/historie?v=den&d=${d}`)} />
       </section>
 
       <section className="block chart-card" aria-label="Teplota a srážky za 24 hodin">
-        <h2 className="sr-only">Posledních 24 hodin</h2>
         {obs.length > 1 ? (
-          <TempCurve obs={obs} from={from} to={slot + 300000} label="Teplota za posledních 24 hodin, pod ní srážky po hodinách" />
+          <TempCurve obs={obs} from={from} to={slot + 300000} live title="Posledních 24 hodin"
+            label="Teplota za posledních 24 hodin, pod ní srážky po hodinách" />
         ) : (
-          <p className="chart-empty muted">{obsQ.loading ? "Načítám" : "Za posledních 24 hodin nejsou žádná data"}</p>
+          <ChartSkeleton text={obsQ.loading ? "Načítám" : "Za posledních 24 hodin nejsou žádná data"} />
         )}
       </section>
 
@@ -100,9 +100,9 @@ export default function Now() {
         <Ledger>
           <Row label="Vlhkost" value={`${num(last.humidity, 0)} %`} />
           <Row label="Tlak" value={<>{num(last.pressure_hpa, 0)} hPa <span className="arrow" aria-hidden>{pArrow}</span></>} sub={pTrendText} />
-          <Row label="Vítr" value={`${num(last.wind_speed_kmh, 0)} km/h ${windDir(last.wind_dir_deg)}`}
+          <Row label="Vítr" value={<>{num(last.wind_speed_kmh, 0)} km/h {windDir(last.wind_dir_deg)} <WindArrow deg={last.wind_dir_deg} /></>}
             sub={last.wind_gust_kmh != null ? `nárazy ${num(last.wind_gust_kmh, 0)} km/h` : undefined} />
-          <Row label="Srážky dnes" value={`${num(rainToday ?? 0)} mm`}
+          <Row label="Srážky dnes" value={rainToday ? `${num(rainToday)} mm` : "bez srážek"}
             sub={last.precip_rate_mm && last.precip_rate_mm > 0 ? `právě prší ${num(last.precip_rate_mm)} mm/h` : undefined} />
           {hasUv && <Row label="UV index" value={num(last.uv, 0)} />}
         </Ledger>

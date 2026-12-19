@@ -50,6 +50,12 @@ export function useQuery<T>(key: string, fn: () => Promise<T>, deps: unknown[] =
   return state;
 }
 
+/** Stáhne data dopředu do mezipaměti (předchozí den/měsíc), aby listování bylo okamžité. */
+export function prefetch<T>(key: string, fn: () => Promise<T>) {
+  if (read(key)) return;
+  fn().then((data) => write(key, data, Date.now()), () => {});
+}
+
 function read<T>(key: string): { data: T; at: number } | null {
   try {
     const raw = localStorage.getItem(PREFIX + key);

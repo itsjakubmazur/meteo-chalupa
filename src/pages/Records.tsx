@@ -95,7 +95,7 @@ export default function Records() {
           <article key={yr.year} className="year-block">
             <h3 className="year-title">{yr.year}</h3>
             <Stripes from={`${yr.year}-01-01`} to={`${yr.year}-12-31`} daily={dailyQ.data ?? []} height={32}
-              label={`Průměrné teploty roku ${yr.year}`} onPick={openDay} />
+              legend={["leden", "prosinec"]} label={`Průměrné teploty roku ${yr.year}`} onPick={openDay} />
             <dl className="counts">
               <Count label="letní dny" n={yr.summer_days} hint="max ≥ 25 °C" />
               <Count label="tropické dny" n={yr.tropical_days} hint="max ≥ 30 °C" />
@@ -114,8 +114,8 @@ export default function Records() {
 
 function Count({ label, n, hint }: { label: string; n: number; hint: string }) {
   return (
-    <div className="count" title={hint}>
-      <dt>{label}</dt>
+    <div className="count">
+      <dt>{label}<span className="hint">{hint}</span></dt>
       <dd>{n}</dd>
     </div>
   );

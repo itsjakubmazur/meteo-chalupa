@@ -612,6 +612,48 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .lg { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .lg.cur { background: #4E79B0; } .lg.prev { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--rule-strong); margin-left: var(--s2); }
 
+/* ── Zahrada ──────────────────────────────────────────────────────────── */
+.tips { gap: var(--s3); }
+.tip {
+  display: grid; grid-template-columns: 44px 1fr; gap: var(--s3); align-items: start;
+  padding: var(--s4); border-radius: var(--r-card); background: var(--paper);
+  animation: rise 460ms var(--ease) both;
+}
+.tip h3 { font-size: 17px; font-weight: 500; }
+.tip p { color: var(--ink-2); margin-top: 2px; }
+.tip-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-2); color: var(--ink-2); }
+.tip.frost .tip-icon, .tip.snow .tip-icon { background: rgba(59, 91, 154, 0.12); color: #3B5B9A; }
+.tip.water .tip-icon { background: rgba(60, 134, 168, 0.14); color: var(--rain); }
+.tip.sun .tip-icon { background: rgba(220, 107, 47, 0.12); color: #C2571F; }
+.tip.ok .tip-icon { background: rgba(125, 179, 154, 0.18); color: #3E7F62; }
+.crops { gap: var(--s3); }
+.crops-empty { color: var(--ink-2); }
+.crop-list { list-style: none; margin: 0; padding: 0; }
+.crop { display: grid; grid-template-columns: 14px 1fr; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--rule); animation: rise 420ms var(--ease) both; }
+.crop-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 6px; background: var(--ink-3); }
+.crop.now .crop-dot { background: #5FA67F; box-shadow: 0 0 0 4px rgba(95, 166, 127, 0.18); }
+.crop.soon .crop-dot { background: #E2B54E; }
+.crop.wait .crop-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--ink-3); }
+.crop.upcoming .crop-dot { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.crop-name { font-weight: 500; }
+.crop-action { font-weight: 400; color: var(--ink-2); }
+.crop-status { color: var(--ink-2); font-size: 15px; }
+.crop.now .crop-status { color: #3E7F62; }
+.crop-note { color: var(--ink-3); font-size: 14px; }
+.upcoming-title { margin-top: var(--s2); }
+.garden-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.card.mini { display: flex; flex-direction: column; gap: 2px; padding: var(--s4); }
+.card.mini .card-title { display: flex; align-items: center; gap: 6px; margin-bottom: var(--s2); }
+.mini-big { font-size: 28px; font-weight: 500; letter-spacing: -0.01em; }
+.mini-sub { font-size: 14px; color: var(--ink-2); margin-top: var(--s2); }
+.frosts { gap: var(--s2); }
+.frost-year { display: grid; grid-template-columns: 3em 1fr 1fr; gap: var(--s2); align-items: center; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.fy { color: var(--ink-3); }
+.frost-cell { display: flex; flex-direction: column; align-items: flex-start; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-size: 16px; }
+.frost-cell:disabled { cursor: default; }
+.frost-cell .muted { font-size: 13px; }
+.frost-free { grid-column: 2 / -1; font-size: 14px; color: #3E7F62; }
+
 /* ── Výběr času v Dni ────────────────────────────────────────────────────── */
 .time-pick {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
@@ -736,7 +778,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
   left: 50%; bottom: calc(12px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(calc(100% - 32px), 380px);
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   padding: 6px;
   border-radius: 999px;
   background: var(--glass);
@@ -751,7 +793,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 }
 /* sbalení: lišta se zúží zprava doleva do kruhu, obsah odpluje a místo ní zůstane bublina */
 .tabbar {
-  --bar-w: min(calc(100% - 32px), 380px);
+  --bar-w: min(calc(100% - 24px), 420px);
   width: var(--bar-w);
   clip-path: inset(-20px -20px -20px -20px round 999px);
   transition: clip-path 560ms cubic-bezier(0.3, 1.2, 0.4, 1), opacity 260ms var(--ease) 0ms;
@@ -769,7 +811,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
   position: fixed; z-index: 11;
   left: calc(50% - var(--bar-w-mini) / 2);
   bottom: calc(12px + env(safe-area-inset-bottom));
-  --bar-w-mini: min(calc(100% - 32px), 380px);
+  --bar-w-mini: min(calc(100% - 24px), 420px);
   width: 68px; height: 68px; padding: 0;
   display: grid; place-items: center;
   border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.75);
@@ -796,7 +838,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .tabbar::before {
   content: "";
   position: absolute; top: 6px; bottom: 6px; left: 6px;
-  width: calc((100% - 12px) / 3);
+  width: calc((100% - 12px) / 4);
   border-radius: 999px;
   background: var(--drop);
   box-shadow:
@@ -826,7 +868,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 
 /* ── Desktop ────────────────────────────────────────────────────────────── */
 @media (min-width: 900px) {
-  .tabbar { top: 16px; bottom: auto; width: 420px; }
+  .tabbar { top: 16px; bottom: auto; --bar-w: 520px; }
   .tab { min-height: 46px; flex-direction: row; gap: var(--s2); font-size: 15px; }
   .app { padding-bottom: 0; padding-top: 84px; }
   .screen { max-width: 760px; }

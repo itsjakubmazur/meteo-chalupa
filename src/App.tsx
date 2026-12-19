@@ -2,6 +2,7 @@ import { HashRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { TabBar } from "./components/ui";
 import { isDemo } from "./lib/data";
 import { useAutoRefresh } from "./lib/hooks";
+import Garden from "./pages/Garden";
 import Help from "./pages/Help";
 import History from "./pages/History";
 import Now from "./pages/Now";
@@ -17,6 +18,7 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Now />} />
           <Route path="/historie" element={<History />} />
+          <Route path="/zahrada" element={<Garden />} />
           <Route path="/rekordy" element={<Records />} />
           <Route path="/napoveda" element={<Help />} />
           <Route path="*" element={<Now />} />

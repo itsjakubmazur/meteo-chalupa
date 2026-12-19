@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { CalendarDays, Gauge, Trophy } from "./icons";
+import { CalendarDays, Gauge, Sprout, Trophy } from "./icons";
 import type { Daily } from "../lib/data";
 import { addDays, dayLong, num, temp } from "../lib/format";
 import { useScrub } from "./scrub";
@@ -131,6 +131,7 @@ export function TabBar() {
   const tabs = [
     { to: "/", label: "Teď", icon: Gauge },
     { to: "/historie", label: "Historie", icon: CalendarDays },
+    { to: "/zahrada", label: "Zahrada", icon: Sprout },
     { to: "/rekordy", label: "Rekordy", icon: Trophy },
   ];
   const idx = tabs.findIndex((t) => (t.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(t.to)));

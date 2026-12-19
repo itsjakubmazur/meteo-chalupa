@@ -2,6 +2,8 @@
 // slunce na své dráze, mraky, déšť nebo sníh. Vždy světlá, text na ní zůstává tmavý.
 import type { CSSProperties } from "react";
 import { sunAltitude, sunTimes } from "../lib/sun";
+import { fetchForecast } from "../lib/forecast";
+import { useNow, useQuery } from "../lib/hooks";
 
 type Rgb = [number, number, number];
 const hex = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
@@ -59,4 +61,21 @@ export function Sky({ now, weather }: { now: number; weather: SkyWeather }) {
       {weather.storm && <div className="sky-flash" />}
     </div>
   );
+}
+
+/** Obloha za celou aplikací: pevně za obsahem, skleněné karty přes ni plavou. */
+export function AppSky() {
+  const now = useNow(60000);
+  const fcSlot = Math.floor(now / 1800000);
+  const fcQ = useQuery(`fc2:${fcSlot}`, fetchForecast, [fcSlot]);
+  const h = fcQ.data?.hours.find((x) => x.t <= now && x.t + 3600000 > now) ?? null;
+  const code = h?.code ?? -1;
+  const weather: SkyWeather = {
+    cloud: h?.cloud ?? null,
+    rain: h !== null && h.precip >= 0.2 && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95),
+    snow: h !== null && (h.snow > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86),
+    fog: code === 45 || code === 48,
+    storm: code >= 95,
+  };
+  return <Sky now={now} weather={weather} />;
 }

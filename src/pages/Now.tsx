@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { TempCurve } from "../components/charts";
 import { AlertsCard } from "../components/alerts";
 import { Barometer, Hygrometer, RainGauge, WindRose } from "../components/gauges";
-import { Sky } from "../components/sky";
 import { SunMoon } from "../components/sunmoon";
 import { Radar } from "../components/radar";
 import { DayList, summary } from "../components/forecast";
@@ -66,16 +65,6 @@ export default function Now() {
 
   const fcHours = fcQ.data ? anchored(fcQ.data.hours, lastT ? { t: Date.parse(lastT.obs_time), temp: lastT.temp_c! } : null) : [];
   const fcText = fcHours.length ? summary(fcHours, now) : null;
-  const curH = fcHours.find((h) => h.t <= now && h.t + 3600000 > now) ?? null;
-  const code = curH?.code ?? -1;
-  const rainingNow = !offline && (last?.precip_rate_mm ?? 0) > 0;
-  const skyWeather = {
-    cloud: curH?.cloud ?? null,
-    rain: rainingNow || (curH !== null && curH.precip >= 0.2 && (code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95)),
-    snow: curH !== null && (curH.snow > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86),
-    fog: code === 45 || code === 48,
-    storm: code >= 95,
-  };
 
   const diff = lastT?.temp_c != null && hourAgo != null ? lastT.temp_c - hourAgo : null;
   const diffText = diff === null ? null
@@ -95,7 +84,6 @@ export default function Now() {
 
   return (
     <main className="screen now">
-      <Sky now={now} weather={skyWeather} />
       <header className="now-head">
         <h1>Chalupa</h1>
         <p className="updated" aria-live="polite">

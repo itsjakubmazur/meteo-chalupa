@@ -146,7 +146,8 @@ export function TabBar() {
       <nav className={`tabbar${idx < 0 ? " none" : ""}${collapsed ? " collapsed" : ""}`} aria-label="Hlavní navigace"
         style={{ ["--i" as string]: Math.max(0, idx) }} aria-hidden={collapsed || undefined} inert={collapsed || undefined}>
         {tabs.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "tab active" : "tab")}>
+          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "tab active" : "tab")}
+            onClick={() => { if (tabs[idx]?.to === to) window.scrollTo({ top: 0, behavior: "smooth" }); }}>
             <Icon size={20} strokeWidth={1.6} />
             <span>{label}</span>
           </NavLink>

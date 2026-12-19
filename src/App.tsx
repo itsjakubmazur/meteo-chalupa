@@ -1,5 +1,7 @@
 import { HashRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { TabBar } from "./components/ui";
+import { AppSky } from "./components/sky";
+import { useLayoutEffect } from "react";
 import { isDemo } from "./lib/data";
 import { useAutoRefresh } from "./lib/hooks";
 import { useReveal } from "./lib/reveal";
@@ -17,8 +19,11 @@ function Shell() {
   useAutoRefresh();
   const loc = useLocation();
   useReveal(loc.pathname);
+  // přepnutí záložky: nová stránka vždy od začátku
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   return (
     <div className="app">
+      <AppSky />
       {isDemo && <p className="demo-flag">Ukázková data</p>}
       <div key={loc.pathname} className="fade">
         <Routes>

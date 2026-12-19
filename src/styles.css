@@ -454,6 +454,35 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .chip.on { background: var(--accent-soft); color: var(--accent); }
 .chip.ghost { background: transparent; color: var(--ink-3); }
 
+/* ── Upozornění ─────────────────────────────────────────────────────────── */
+.alerts-card {
+  display: grid; grid-template-columns: 44px 1fr; gap: var(--s4);
+  padding: var(--s5); border-radius: var(--r-card); background: var(--paper);
+}
+.alerts-icon {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--paper-2); color: var(--ink-2);
+  transition: background-color 240ms var(--ease), color 240ms var(--ease);
+}
+.alerts-icon.on { background: var(--accent-soft); color: var(--accent); animation: ring 700ms var(--ease) both; }
+@keyframes ring { 20% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 70% { transform: rotate(-5deg); } }
+.alerts-text h3 { font-size: 17px; font-weight: 500; }
+.alerts-text p { color: var(--ink-2); margin-top: var(--s1); }
+.alerts-hint { font-size: 15px; color: var(--offline) !important; }
+.alerts-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.btn {
+  min-height: 44px; padding: 0 var(--s5);
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--paper-2); color: var(--ink);
+  transition: background-color 160ms var(--ease), transform 120ms var(--ease), opacity 160ms var(--ease);
+}
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.ghost { background: transparent; color: var(--ink-3); }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #0F141A; } }
+
 /* ── Předpověď ──────────────────────────────────────────────────────────── */
 .forecast-line { stroke-dasharray: 0.1 6; stroke-width: 3.5; }
 .now-mark line { stroke: var(--rule-strong); stroke-width: 1; }

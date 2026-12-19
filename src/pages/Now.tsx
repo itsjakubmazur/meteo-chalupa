@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { TempCurve } from "../components/charts";
+import { AlertsCard } from "../components/alerts";
 import { DayList, HourStrip, summary } from "../components/forecast";
 import { anchored, fetchForecast } from "../lib/forecast";
 import { ChartSkeleton, Ledger, Notice, Row, Stripes, WindArrow } from "../components/ui";
@@ -140,6 +141,8 @@ export default function Now() {
           {hasUv && <Row label="UV index" value={num(last.uv, 0)} />}
         </Ledger>
       )}
+
+      <AlertsCard />
     </main>
   );
 }

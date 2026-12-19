@@ -60,7 +60,11 @@ export default function Now() {
       )}
       {obsQ.error && !obsQ.data && <Notice tone="offline">Data se nepodařilo načíst. {obsQ.error}</Notice>}
 
-      <section className="hero" aria-label="Aktuální teplota">
+      {!last && !obsQ.loading && !obsQ.error && (
+        <Notice>Stanice zatím neposlala žádná data. Jakmile přijde první měření, ukáže se tady</Notice>
+      )}
+
+      {(last || obsQ.loading) && <section className="hero" aria-label="Aktuální teplota">
         <p className="big-temp">
           {tNow === null ? "–" : num(tNow)}<span className="unit">°C</span>
         </p>
@@ -75,7 +79,7 @@ export default function Now() {
             {max ? <>{temp(max.v)} <span className="at">({clock(max.at)})</span></> : "–"}
           </p>
         )}
-      </section>
+      </section>}
 
       <section className="block" aria-label="Posledních 30 dní">
         <Stripes from={stripeFrom} to={today} daily={dailyQ.data ?? []} label="Průměrná teplota posledních 30 dní"

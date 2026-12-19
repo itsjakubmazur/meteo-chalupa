@@ -1,14 +1,46 @@
-// Srážkový radar: snímky RainViewer za poslední ~2 hodiny přes světlou mapu,
+// Srážkový radar: snímky ČHMÚ za poslední 2 hodiny přes světlou mapu,
 // smyčka se zastaví na posledním snímku. Načítá se, až je karta vidět.
 import { useEffect, useRef, useState } from "react";
 import { LAT, LON } from "../lib/forecast";
 import { clock } from "../lib/format";
 
-type Frame = { time: number; path: string };
-const Z = 7, SRC = 360; // kolik zdrojových pixelů je vidět na šířku (~440 km)
+type Frame = { time: number; url: string };
 
-function tileXY(lat: number, lon: number, z: number) {
-  const n = 2 ** z, r = (lat * Math.PI) / 180;
+// Sloučený radar ČHMÚ (CZRAD, radary Brdy a Skalky): PNG po 5 minutách, rozlišení 1 km,
+// projekce stejná jako webové mapy (EPSG:3857). Varianta „masked“ ukazuje plnou barvou jen
+// srážky, které opravdu dopadají na zem. Volná data ČHMÚ (opendata.chmi.cz).
+const CHMI = "https://opendata.chmi.cz/meteorology/weather/radar/composite/maxz/png_masked/";
+const IMG = { west: 11.267, east: 20.77, north: 52.167, south: 48.047 }; // celý obrázek
+const STEP = 10 * 60000, FRAMES = 13; // 2 hodiny po 10 minutách
+const Z = 8, SRC = 520; // podkladová mapa: zoom 8, na šířku ~520 bodů mapy (~200 km)
+const pad = (n: number) => String(n).padStart(2, "0");
+const chmiUrl = (t: number) => {
+  const d = new Date(t);
+  return `${CHMI}pacz2gmaps3.z_max3d.${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}.${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}.0.png`;
+};
+const probe = (url: string) => new Promise<boolean>((res) => {
+  const im = new Image();
+  im.onload = () => res(true); im.onerror = () => res(false);
+  im.src = url;
+});
+/** Nejnovější snímek: ČHMÚ ho vystaví pár minut po termínu, adresář se z prohlížeče číst nedá. */
+async function latestFrames(): Promise<Frame[]> {
+  const base = Math.floor(Date.now() / 300000) * 300000;
+  for (let k = 0; k < 6; k++) {
+    const t = base - k * 300000;
+    if (await probe(chmiUrl(t))) {
+      return Array.from({ length: FRAMES }, (_, j) => {
+        const tt = t - (FRAMES - 1 - j) * STEP;
+        return { time: tt, url: chmiUrl(tt) };
+      });
+    }
+  }
+  throw new Error("radar nedostupný");
+}
+
+/** Světové pixely Web Mercatoru pro daný zoom. */
+function world(lat: number, lon: number, z: number) {
+  const n = 256 * 2 ** z, r = (lat * Math.PI) / 180;
   return { x: ((lon + 180) / 360) * n, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n };
 }
 
@@ -27,7 +59,8 @@ function useInView<T extends Element>() {
 
 export function Radar() {
   const [ref, seen] = useInView<HTMLElement>();
-  const [host, setHost] = useState("");
+  const [missing, setMissing] = useState<Set<number>>(new Set());
+  const loaded = useRef(false);
   const [frames, setFrames] = useState<Frame[]>([]);
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -39,16 +72,17 @@ export function Radar() {
     if (!seen) return;
     let stop = false;
     const load = () =>
-      fetch("https://api.rainviewer.com/public/weather-maps.json")
-        .then((r) => r.json())
-        .then((d) => {
+      latestFrames()
+        .then((f) => {
           if (stop) return;
-          const f: Frame[] = [...(d.radar?.past ?? []), ...(d.radar?.nowcast ?? [])].slice(-12);
-          setHost(d.host); setFrames(f); setI(f.length - 1); setErr(false);
+          // poprvé se smyčka jednou přehraje až k poslednímu snímku, při obnovení skočí rovnou na něj
+          const first = !loaded.current; loaded.current = true;
+          setFrames(f); setMissing(new Set()); setErr(false);
+          if (first) { setI(0); setPlaying(true); } else { setI(f.length - 1); setPlaying(false); }
         })
         .catch(() => !stop && setErr(true));
     load();
-    const id = setInterval(load, 10 * 60000);
+    const id = setInterval(load, 5 * 60000);
     return () => { stop = true; clearInterval(id); };
   }, [seen]);
 
@@ -71,36 +105,41 @@ export function Radar() {
     return () => clearTimeout(id);
   }, [playing, i, frames.length]);
 
-  const c = tileXY(LAT, LON, Z);
-  const x0 = Math.floor(c.x) - 1, y0 = Math.floor(c.y) - 1;
+  // chalupa je kousek od východního okraje radaru, proto ji posuneme vpravo od středu
+  const home = world(LAT, LON, Z);
+  const cx = home.x - SRC * 0.14, cy = home.y;
+  const x0 = Math.floor((cx - SRC / 2) / 256), y0 = Math.floor((cy - SRC / 2) / 256);
+  const x1 = Math.floor((cx + SRC / 2) / 256), y1 = Math.floor((cy + SRC / 2) / 256);
   const s = w / SRC;
-  const ox = (c.x - x0) * 256, oy = (c.y - y0) * 256;
   const tiles: [number, number][] = [];
-  for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) tiles.push([x0 + dx, y0 + dy]);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) tiles.push([x, y]);
+  const nw = world(IMG.north, IMG.west, Z), se = world(IMG.south, IMG.east, Z);
+  const homeLeft = (home.x - cx) * s + w / 2, homeTop = (home.y - cy) * s + w / 2;
   const f = frames[i];
   const lastT = frames.at(-1)?.time ?? 0;
-  const label = f ? (f.time === lastT ? `poslední snímek ${clock(f.time * 1000)}` : clock(f.time * 1000)) : "";
+  const label = f ? (f.time === lastT ? `poslední snímek ${clock(f.time)}` : clock(f.time)) : "";
 
   return (
     <section ref={ref} className="block card radar" aria-label="Srážkový radar">
       <h2 className="card-title">Srážkový radar</h2>
       <div ref={box} className="radar-map">
         {seen && (
-          <div className="radar-inner" style={{ transform: `translate(${w / 2}px, ${w / 2}px) scale(${s}) translate(${-ox}px, ${-oy}px)` }}>
+          <div className="radar-inner" style={{ transform: `translate(${w / 2}px, ${w / 2}px) scale(${s}) translate(${-(cx - x0 * 256)}px, ${-(cy - y0 * 256)}px)` }}>
             {tiles.map(([x, y]) => (
-              <img key={`b${x}${y}`} className="radar-tile base" alt="" draggable={false}
+              <img key={`b${x}-${y}`} className="radar-tile base" alt="" draggable={false}
                 src={`https://tile.openstreetmap.org/${Z}/${x}/${y}.png`}
                 style={{ left: (x - x0) * 256, top: (y - y0) * 256 }} />
             ))}
-            {host && frames.map((fr, fi) => tiles.map(([x, y]) => (
-              <img key={`${fr.time}-${x}-${y}`} className="radar-tile rain" alt="" draggable={false}
-                src={`${host}${fr.path}/256/${Z}/${x}/${y}/2/1_1.png`}
-                style={{ left: (x - x0) * 256, top: (y - y0) * 256, opacity: fi === i ? 0.85 : 0 }} />
-            )))}
+            {frames.map((fr, fi) => (
+              <img key={fr.time} className="radar-img" alt="" draggable={false} src={fr.url}
+                onError={() => setMissing((m) => new Set(m).add(fr.time))}
+                style={{ left: nw.x - x0 * 256, top: nw.y - y0 * 256, width: se.x - nw.x, height: se.y - nw.y, opacity: fi === i && !missing.has(fr.time) ? 0.9 : 0 }} />
+            ))}
           </div>
         )}
-        <span className="radar-home" aria-hidden />
-        {err && <p className="radar-err">Radar se nepodařilo načíst</p>}
+        <span className="radar-home" aria-hidden style={{ left: homeLeft, top: homeTop }} />
+        {err && <p className="radar-err">Radar ČHMÚ se teď nepodařilo načíst</p>}
+        {f && missing.has(f.time) && <p className="radar-err">Tenhle snímek ČHMÚ nemá</p>}
       </div>
       <div className="radar-ctrl">
         <button type="button" className="radar-play" aria-label={playing ? "Zastavit" : "Přehrát"}
@@ -113,7 +152,7 @@ export function Radar() {
           onChange={(e) => { setPlaying(false); setI(Number(e.target.value)); }} />
         <span className="radar-time">{label}</span>
       </div>
-      <p className="muted small">Tečka je chalupa. Modrá slabý déšť, žlutá a červená silný, bouřka. Data RainViewer, mapa © OpenStreetMap</p>
+      <p className="muted small">Tečka je chalupa. Modrá a zelená slabý déšť nebo sníh, žlutá a červená silný, bouřka. Světlejší barvy jsou srážky, které nedopadnou na zem. Data ČHMÚ, mapa © OpenStreetMap</p>
     </section>
   );
 }

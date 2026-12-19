@@ -1003,3 +1003,7 @@ a { color: var(--accent); text-underline-offset: 3px; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .tabbar, .tab-mini { background: rgba(255, 255, 255, 0.95); }
 }
+
+/* radar ČHMÚ: jeden obrázek přes celé Česko, posazený do souřadnic mapy */
+.radar-img { position: absolute; max-width: none; user-select: none; pointer-events: none; mix-blend-mode: multiply; transition: opacity 260ms linear; }
+.radar-home { left: 50%; top: 50%; }

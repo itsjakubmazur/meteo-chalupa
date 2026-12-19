@@ -19,9 +19,14 @@ UV ani solární radiaci stanice nemá. Řádek UV se v appce neukazuje, protož
 
 ## Tlak
 
-`pressure` = 977,0 hPa (19. 12. 2:15). Na 520 m n. m. to vypadá na **staniční (absolutní) tlak**, ne na tlak přepočtený na hladinu moře, na který jsou lidi zvyklí (≈ 1 000–1 040). Rekordy a šipka trendu fungují i tak, jen čísla budou o ~60 hPa nižší, než ukazuje předpověď.
-Rozsah kontroly kvality 940–1060 hPa staniční tlak pokrývá.
-**K rozhodnutí:** buď přepočítávat na hladinu moře (vzorec podle nadmořské výšky a teploty), nebo nastavit relativní tlak přímo v konzoli Sencoru.
+Stanice posílá **staniční tlak** (19. 12. 2:15 to bylo 977,0 hPa). Rozhodnuto: **v appce se přepočítává na hladinu moře**.
+
+- Kalibrace: 52 dvojic s QNH z METARu LKMT (Ostrava-Mošnov, ~30 km) 17.–19. 12. 2026. Rozdíl stabilně
+  28 hPa, odpovídá výšce čidla **238 m**. Výška 520 m z WU nesedí, s ní by vycházelo ~1 040 hPa
+  (v létě dokonce 1 053).
+- Vzorec QNH ze standardní atmosféry: `p · (1 − 0,0065·h / 288,15)^−5,255`, h v `meteo.stations.pressure_reduction_m`.
+- Přepočet dělá trigger `obs_pressure_msl` před vložením do `meteo.observations`. Surová hodnota zůstává
+  v `raw_responses`. Když se změní h, stačí smazat pozorování a přehrát je ze surových odpovědí.
 
 ## `precipTotal`
 

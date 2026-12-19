@@ -49,4 +49,6 @@ Do `.env.local` patří jen `WU_API_KEY` (pro probe) a volitelně `VITE_SUPABASE
 - **Kontrola skoku teploty** vyřadí jen samotnou špičku (rozdíl > 8 °C od předchozího i následujícího
   záznamu do 10 min), ne i správný záznam po ní.
 - **Ikony** lucide jsou vložené přímo v `src/components/icons.tsx` (balík lucide-react zasekával build).
+- **Tlak** se přepočítává na hladinu moře (trigger v DB, výška čidla 238 m nakalibrovaná podle letiště
+  Ostrava-Mošnov, viz `docs/api-notes.md`).
 - Projekt leží v `~/meteo-chalupa`, ne v Dokumentech: iCloud Drive zdržoval `node_modules` a build visel.

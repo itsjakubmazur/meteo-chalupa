@@ -1,8 +1,10 @@
 // Edge Function `meteo-alerts`: hlídá mráz, silný déšť a venkovní čidlo a posílá push.
+// V neděli večer posílá shrnutí týdne (kind weekly).
 // WU nevolá. Data: vlastní DB (měření) + Open-Meteo (předpověď, zdarma, bez klíče).
 //
 // POST {"task": "check"}                    každých 30 min (pg_cron)
 // POST {"task": "test", "endpoint": "..."}  zkušební upozornění na jeden odběr
+// POST {"task": "preview-weekly"}           text týdenního shrnutí, nic neposílá
 //
 // VAPID klíče se vygenerují při prvním běhu a uloží do meteo.settings
 // (schéma meteo není přes API vidět; veřejný klíč vydává RPC meteo_push_public_key).
@@ -16,7 +18,7 @@ const LAT = 49.6814, LON = 18.7346;
 const APP_URL = "https://itsjakubmazur.github.io/meteo-chalupa/";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
 
-type Alert = { kind: "frost" | "rain" | "sensor"; key: string; title: string; body: string };
+type Alert = { kind: "frost" | "rain" | "sensor" | "weekly"; key: string; title: string; body: string };
 
 const fmtTime = (t: number) =>
   new Intl.DateTimeFormat("cs-CZ", { timeZone: "Europe/Prague", hour: "numeric", minute: "2-digit" }).format(new Date(t));
@@ -37,15 +39,60 @@ async function vapid() {
 }
 
 type Hour = { t: number; temp: number; precip: number };
-async function forecast(): Promise<Hour[]> {
+type FcDay = { day: string; tmin: number; tmax: number; precip: number };
+async function forecast(): Promise<{ hours: Hour[]; days: FcDay[] }> {
   const q = new URLSearchParams({
     latitude: String(LAT), longitude: String(LON), hourly: "temperature_2m,precipitation",
-    timezone: "UTC", timeformat: "unixtime", forecast_days: "3",
+    daily: "temperature_2m_min,temperature_2m_max,precipitation_sum",
+    timezone: "Europe/Prague", timeformat: "unixtime", forecast_days: "8",
   });
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
   if (!r.ok) throw new Error(`Open-Meteo ${r.status}`);
   const j = await r.json();
-  return j.hourly.time.map((t: number, i: number) => ({ t: t * 1000, temp: j.hourly.temperature_2m[i], precip: j.hourly.precipitation[i] ?? 0 }));
+  return {
+    hours: j.hourly.time.map((t: number, i: number) => ({ t: t * 1000, temp: j.hourly.temperature_2m[i], precip: j.hourly.precipitation[i] ?? 0 })),
+    days: j.daily.time.map((t: number, i: number) => ({
+      day: pragueDay(t * 1000 + 6 * 3600000), tmin: j.daily.temperature_2m_min[i], tmax: j.daily.temperature_2m_max[i], precip: j.daily.precipitation_sum[i] ?? 0,
+    })),
+  };
+}
+
+const WD4 = ["v neděli", "v pondělí", "v úterý", "ve středu", "ve čtvrtek", "v pátek", "v sobotu"];
+const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+function isoWeek(day: string) {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const y = d.getUTCFullYear();
+  return `${y}-W${String(Math.ceil(((d.getTime() - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7)).padStart(2, "0")}`;
+}
+
+/** Neděle 18–19 h: jak byl týden a co čeká ten příští. */
+async function weekly(now: number, days: FcDay[], force = false): Promise<Alert | null> {
+  const today = pragueDay(now);
+  if (!force && (weekday(today) !== 0 || pragueHour(now) !== 18)) return null;
+  const rows = await sql`
+    select day::text as day, temp_min, temp_max, precip_mm from meteo.daily_summary
+     where station_id = ${STATION} and day > (${today}::date - 7) and day <= ${today}::date and temp_max is not null
+     order by day`;
+  if (rows.length < 4) return null;
+  const lo = rows.reduce((a, r) => (Number(r.temp_min) < Number(a.temp_min) ? r : a));
+  const hi = rows.reduce((a, r) => (Number(r.temp_max) > Number(a.temp_max) ? r : a));
+  const rain = rows.reduce((a, r) => a + Number(r.precip_mm ?? 0), 0);
+  const parts = [
+    `Týden od ${num(Number(lo.temp_min), 0)} do ${num(Number(hi.temp_max), 0)} °C, nejtepleji ${WD4[weekday(hi.day)]}`,
+    rain >= 1 ? `napršelo ${num(rain, 0)} mm` : "skoro nepršelo",
+  ];
+  const next = days.filter((d) => d.day > today).slice(0, 7);
+  if (next.length >= 5) {
+    const nMin = Math.min(...next.map((d) => d.tmin)), nMax = Math.max(...next.map((d) => d.tmax));
+    const wet = next.filter((d) => d.precip >= 1).map((d) => WD4[weekday(d.day)]);
+    let fc = `Příští týden ${num(nMin, 0)} až ${num(nMax, 0)} °C`;
+    fc += wet.length === 0 ? ", spíš sucho" : wet.length >= 5 ? ", často prší" : `, déšť hlavně ${wet.slice(0, 2).join(" a ")}`;
+    const frost = next.filter((d) => d.tmin < 0).length;
+    if (frost && Number(lo.temp_min) >= 0) fc += ", vrátí se mrazy";
+    parts.push(fc);
+  }
+  return { kind: "weekly", key: isoWeek(today), title: "Jaký byl týden na chalupě", body: parts.join(". ").replace(/\. (\S)/g, (_m, c) => `. ${c.toUpperCase()}`) };
 }
 
 async function evaluate(): Promise<Alert[]> {
@@ -67,7 +114,9 @@ async function evaluate(): Promise<Alert[]> {
     });
   }
 
-  const hours = await forecast();
+  const { hours, days } = await forecast();
+  const wk = await weekly(now, days);
+  if (wk) out.push(wk);
   // navázání předpovědi na poslední měření (rozdíl odezní za ~6 h), stejně jako v appce
   const fresh = lastT && now - lastTemp < 2 * 3600000;
   let off = 0;
@@ -175,6 +224,7 @@ Deno.serve(async (req) => {
     const task = body.task ?? "check";
     const result = task === "test" && typeof body.endpoint === "string" ? await test(body.endpoint)
       : task === "check" ? await check()
+      : task === "preview-weekly" ? await weekly(Date.now(), (await forecast()).days, true)
       : { error: `neznámý task ${task}` };
     return Response.json({ task, result }, { headers: CORS });
   } catch (e) {

@@ -22,7 +22,7 @@ export function AlertsCard() {
       <div className={state === "on" ? "alerts-icon on" : "alerts-icon"} aria-hidden><Bell size={22} strokeWidth={1.6} /></div>
       <div className="alerts-text">
         <h3>{state === "on" ? "Upozornění jsou zapnutá" : "Upozornění do telefonu"}</h3>
-        <p>Když bude v noci poprvé mrznout, silně pršet nebo čidlu dojdou baterie</p>
+        <p>Když bude v noci poprvé mrznout, silně pršet nebo čidlu dojdou baterie. A v neděli večer krátké shrnutí týdne</p>
         {state === "needs-install" && (
           <p className="alerts-hint">Na iPhonu fungují jen z ikony na ploše. <Link to="/napoveda">Jak ji přidat</Link></p>
         )}

@@ -815,13 +815,14 @@ a { color: var(--accent); text-underline-offset: 3px; }
   --bar-w: min(calc(100% - 24px), 420px);
   width: var(--bar-w);
   clip-path: inset(-20px -20px -20px -20px round 999px);
-  transition: clip-path 560ms cubic-bezier(0.3, 1.2, 0.4, 1), opacity 260ms var(--ease) 0ms;
+  transition: clip-path 900ms cubic-bezier(0.3, 1.15, 0.4, 1), opacity 380ms var(--ease) 0ms;
 }
-.tabbar > * { transition: transform 420ms var(--ease), opacity 220ms var(--ease), filter 300ms var(--ease); }
+.tabbar > * { transition: transform 680ms var(--ease) 120ms, opacity 420ms var(--ease) 120ms, filter 480ms var(--ease) 120ms; }
+.tabbar.collapsed > * { transition-delay: 0ms; }
 .tabbar.collapsed {
   clip-path: inset(0 calc(100% - 68px) 0 0 round 999px);
   opacity: 0;
-  transition: clip-path 460ms cubic-bezier(0.6, 0, 0.3, 1), opacity 200ms var(--ease) 260ms;
+  transition: clip-path 760ms cubic-bezier(0.6, 0, 0.3, 1), opacity 320ms var(--ease) 460ms;
   pointer-events: none;
 }
 .tabbar.collapsed > * { transform: translateX(-28px) scale(0.92); opacity: 0; filter: blur(4px); }
@@ -841,11 +842,11 @@ a { color: var(--accent); text-underline-offset: 3px; }
   box-shadow: 0 10px 30px rgba(22, 30, 40, 0.14), 0 2px 6px rgba(22, 30, 40, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   cursor: pointer;
   opacity: 0; transform: scale(0.6); pointer-events: none;
-  transition: opacity 160ms var(--ease), transform 200ms var(--ease);
+  transition: opacity 260ms var(--ease), transform 320ms var(--ease);
 }
 .tab-mini.on {
   opacity: 1; transform: scale(1); pointer-events: auto;
-  transition: opacity 220ms var(--ease) 240ms, transform 520ms cubic-bezier(0.34, 1.56, 0.5, 1) 220ms;
+  transition: opacity 340ms var(--ease) 420ms, transform 760ms cubic-bezier(0.34, 1.4, 0.5, 1) 400ms;
 }
 .tab-mini:active { transform: scale(0.9); }
 @media (min-width: 900px) { .tab-mini { display: none; } }

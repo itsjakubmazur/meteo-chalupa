@@ -121,7 +121,7 @@ export function evaluateCrops(today: string, days: DayFc[], hours: HourFc[]): Cr
       out.push(found ? { kind: "soon", crop: c, day: found } : { kind: "wait", crop: c, reason: why });
     } else {
       const inDays = daysUntilMd(today, c.from);
-      if (inDays <= 60 && !c.frostSoon) out.push({ kind: "upcoming", crop: c, inDays });
+      if (inDays <= 150 && !c.frostSoon) out.push({ kind: "upcoming", crop: c, inDays });
     }
   }
   const rank = { now: 0, soon: 1, wait: 2, upcoming: 3 } as const;

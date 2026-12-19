@@ -1,9 +1,9 @@
 // Topná sezóna: topné dny a denostupně letos proti loňsku ke stejnému dni, po měsících.
 import type { Daily } from "../lib/data";
-import { HEAT_INSIDE, HEAT_LIMIT, compareSeasons, heatingSeason, seasonOf } from "../lib/insights";
+import { HEAT_LIMIT, compareSeasons, heatingSeason, seasonOf } from "../lib/insights";
 import { num } from "../lib/format";
 
-const MON = ["zá", "ří", "li", "pr", "le", "ún", "bř", "du", "kv"];
+const MON = ["zář", "říj", "lis", "pro", "led", "úno", "bře", "dub", "kvě"];
 
 export function HeatingCard({ daily, today }: { daily: Daily[]; today: string }) {
   if (!daily.length) return null;
@@ -29,16 +29,15 @@ export function HeatingCard({ daily, today }: { daily: Daily[]; today: string })
 
   return (
     <section className="block card heating" aria-label="Topná sezóna">
-      <h2 className="section-title">Topná sezóna {cur.label}</h2>
+      <h2 className="card-title">Topná sezóna {cur.label}</h2>
       <div className="heat-figures">
         <div><span className="heat-big">{cur.heatingDays}</span><span className="muted"> topných dní</span></div>
-        <div><span className="heat-big">{num(cur.degreeDays, 0)}</span><span className="muted"> denostupňů</span></div>
+        <div><span className="heat-mid">{num(cur.degreeDays, 0)}</span><span className="muted"> denostupňů</span></div>
       </div>
       {diff !== null && (
         <p className={diff > 0 ? "heat-cmp colder" : "heat-cmp warmer"}>
           {Math.abs(diff) < 0.03 ? "Zatím stejně jako loni k dnešku"
             : `Zatím o ${Math.round(Math.abs(diff) * 100)} % ${diff > 0 ? "víc topení" : "míň topení"} než loni k dnešku`}
-          <span className="muted">{cmp.days < offset * 0.9 ? ` (srovnáno ${cmp.days} dní změřených v obou letech)` : ""}</span>
         </p>
       )}
       <div className="heat-bars" role="img" aria-label="Denostupně po měsících, letos a loni">
@@ -58,8 +57,8 @@ export function HeatingCard({ daily, today }: { daily: Daily[]; today: string })
       <p className="heat-legend muted">
         <span className="lg cur" /> letos {hasPrev && <><span className="lg prev" /> loni</>}
       </p>
-      {gappy.some(Boolean) && <p className="muted small">* čidlo část měsíce nevysílalo, sloupec je nižší, než by byl</p>}
-      <p className="muted small">Topný den má průměr pod {HEAT_LIMIT} °C, denostupně sčítají rozdíl proti {HEAT_INSIDE} °C uvnitř. Čím víc, tím víc dřeva</p>
+      {(gappy.some(Boolean) || (diff !== null && cmp.days < offset * 0.9)) && <p className="muted small">{gappy.some(Boolean) ? "* Čidlo část měsíce nevysílalo. " : ""}Srovnání s loňskem počítá jen dny změřené v obou letech</p>}
+      <p className="muted small">Topný den má průměrnou teplotu pod {HEAT_LIMIT} °C. Denostupně ukazují, jak moc bylo zima: čím víc, tím víc dřeva</p>
     </section>
   );
 }

@@ -49,7 +49,7 @@ export function Barometer({ p, p3h }: { p: number | null; p3h: number | null }) 
       <p className="g-value">{p === null ? "–" : num(p, 0)}<span className="g-unit"> hPa</span></p>
       <p className="g-sub">
         {word}
-        {trend !== null && (Math.abs(trend) <= 0.5 ? ", drží se" : `, ${trend > 0 ? "stoupá" : "klesá"} ${trend > 0 ? "↗" : "↘"}`)}
+        {trend !== null && (Math.abs(trend) <= 0.5 ? ", drží se" : <>, <span className="nowrap">{trend > 0 ? "stoupá ↗" : "klesá ↘"}</span></>)}
       </p>
     </div>
   );
@@ -82,10 +82,10 @@ export function WindRose({ speed, gust, dir }: { speed: number | null; gust: num
           </g>
         )}
       </svg>
-      <p className="g-value">{calm ? "bezvětří" : <>{num(speed, 0)}<span className="g-unit"> km/h</span></>}</p>
+      <p className={calm ? "g-value small" : "g-value"}>{calm ? "bezvětří" : <>{num(speed, 0)}<span className="g-unit"> km/h</span></>}</p>
       <p className="g-sub">
         {!calm && dir !== null ? FROM[Math.round(dir / 45) % 8] : ""}
-        {gust !== null && gust >= 1 ? `${!calm && dir !== null ? ", " : ""}nárazy ${num(gust, 0)}` : ""}
+        {gust !== null && gust >= 1 && (calm || speed === null || gust >= speed + 3) ? `${!calm && dir !== null ? ", " : ""}nárazy ${num(gust, 0)}` : ""}
       </p>
     </div>
   );
@@ -141,7 +141,7 @@ export function RainGauge({ today, week, rate }: { today: number; week: number |
           <line key={i} x1={50 + i * 10} x2={49 + i * 10} y1={0} y2={6} className="g-drop" style={{ animationDelay: `${i * 0.25}s` }} />
         ))}
       </svg>
-      <p className="g-value">{today >= 0.1 ? <>{num(today)}<span className="g-unit"> mm</span></> : "bez srážek"}</p>
+      <p className={today >= 0.1 ? "g-value" : "g-value small"}>{today >= 0.1 ? <>{num(today)}<span className="g-unit"> mm</span></> : "bez srážek"}</p>
       <p className="g-sub">{raining ? `právě prší ${num(rate)} mm/h` : week !== null ? `za 7 dní ${num(week, week >= 10 ? 0 : 1)} mm` : ""}</p>
     </div>
   );

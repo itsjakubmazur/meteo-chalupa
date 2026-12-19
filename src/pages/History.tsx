@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "../components/icons";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MonthCalendar } from "../components/calendar";
 import { LineChart, MonthBand, TempCurve, YearChart } from "../components/charts";
@@ -46,6 +46,13 @@ export default function History() {
   const canNext = view === "den" ? d < today : view === "mesic" ? d.slice(0, 7) < today.slice(0, 7) : y < Number(today.slice(0, 4));
   const canPrev = !first || (view === "den" ? d > first : view === "mesic" ? d.slice(0, 7) > first.slice(0, 7) : y > Number(first.slice(0, 4)));
 
+  const toggle = (
+    <label className="toggle">
+      <input type="checkbox" checked={showCompare} onChange={(e) => set({ c: e.target.checked ? "1" : null })} />
+      <span className="track" aria-hidden><span className="thumb" /></span>
+      <span>{view === "den" ? "Ukázat stejný den loni" : view === "mesic" ? "Ukázat stejný měsíc loni" : "Ukázat loňský rok"}</span>
+    </label>
+  );
   const title = view === "den" ? dayWithWeekday(d) : view === "mesic" ? `${MONTHS[m - 1]} ${y}` : String(y);
 
   return (
@@ -66,17 +73,11 @@ export default function History() {
         </button>
       </div>
 
-      <label className="toggle">
-        <input type="checkbox" checked={showCompare} onChange={(e) => set({ c: e.target.checked ? "1" : null })} />
-        <span className="track" aria-hidden><span className="thumb" /></span>
-        <span>Ukázat loňský rok</span>
-      </label>
-
       <div key={`${view}:${view === "rok" ? y : view === "mesic" ? d.slice(0, 7) : d}`} className={`swap ${dir.current}`}
         onAnimationEnd={() => { dir.current = "none"; }}>
-        {view === "den" && <DayView day={d} first={first} compare={showCompare} />}
-        {view === "mesic" && <MonthView y={y} m={m} first={first} compare={showCompare} onPick={(day) => { dir.current = "none"; set({ v: "den", d: day }); }} />}
-        {view === "rok" && <YearView y={y} first={first} compare={showCompare} onPickDay={(day) => { dir.current = "none"; set({ v: "den", d: day }); }} onPick={(mm) => { dir.current = "none"; set({ v: "mesic", d: `${y}-${String(mm).padStart(2, "0")}-01` }); }} />}
+        {view === "den" && <DayView day={d} first={first} compare={showCompare} toggle={toggle} />}
+        {view === "mesic" && <MonthView y={y} m={m} first={first} compare={showCompare} toggle={toggle} onPick={(day) => { dir.current = "none"; set({ v: "den", d: day }); }} />}
+        {view === "rok" && <YearView y={y} first={first} compare={showCompare} toggle={toggle} onPickDay={(day) => { dir.current = "none"; set({ v: "den", d: day }); }} onPick={(mm) => { dir.current = "none"; set({ v: "mesic", d: `${y}-${String(mm).padStart(2, "0")}-01` }); }} />}
       </div>
 
     </main>
@@ -91,7 +92,7 @@ function NotMeasured({ first, periodEnd }: { first: string | null; periodEnd: st
 }
 
 // ── Den ──────────────────────────────────────────────────────────────────────
-function DayView({ day, first, compare }: { day: string; first: string | null; compare: boolean }) {
+function DayView({ day, first, compare, toggle }: { day: string; first: string | null; compare: boolean; toggle: ReactNode }) {
   const from = dayStart(day), to = dayStart(addDays(day, 1));
   const obsQ = useQuery(`day:${day}`, () => api.obs(new Date(from).toISOString(), new Date(to).toISOString()), [day]);
   const lastYear = `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
@@ -140,6 +141,7 @@ function DayView({ day, first, compare }: { day: string; first: string | null; c
 
   return (
     <>
+      {cmpText && <p className="lead-note">Průměrně {cmpText}</p>}
       <div className="time-pick">
         <label>
           <span>Ukázat hodnoty v</span>
@@ -154,6 +156,7 @@ function DayView({ day, first, compare }: { day: string; first: string | null; c
       <section className="block chart-card">
         <TempCurve obs={obs} from={from} to={to} compare={ly} height={250} cursor={cursor} title="Teplota a srážky"
           label={`Teplota ${dayLong(day)}`} />
+        <div className="chart-foot">{toggle}</div>
       </section>
       {compare && ly && !ly.length && !lyQ.loading && <NotMeasured first={first} periodEnd={lastYear} />}
       <section className="block chart-card">
@@ -170,13 +173,12 @@ function DayView({ day, first, compare }: { day: string; first: string | null; c
           <Row label="Nejsilnější náraz" value={`${num(dd.gust_max, 0)} km/h`} />
         </Ledger>
       )}
-      {cmpText && <p className="compare-note">Průměrně {cmpText}</p>}
     </>
   );
 }
 
 // ── Měsíc ────────────────────────────────────────────────────────────────────
-function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; first: string | null; compare: boolean; onPick: (d: string) => void }) {
+function MonthView({ y, m, first, compare, toggle, onPick }: { y: number; m: number; first: string | null; compare: boolean; toggle: ReactNode; onPick: (d: string) => void }) {
   const mm = String(m).padStart(2, "0");
   const yearQ = useQuery(`year:${y}`, () => api.daily(`${y}-01-01`, `${y}-12-31`), [y]);
   const lyQ = useQuery(`month:${y - 1}-${mm}`, () => api.daily(`${y - 1}-${mm}-01`, `${y - 1}-${mm}-${daysInMonth(y - 1, m)}`), [y, m]);
@@ -196,43 +198,50 @@ function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; fir
   const summer = month.filter((d) => (d.temp_max ?? -99) >= 25).length;
   const frost = month.filter((d) => (d.temp_min ?? 99) < 0).length;
   const gap = missingTempDays(month);
-  const covered = (rows: Daily[]) => rows.length > 0 && missingTempDays(rows) <= rows.length * 0.2;
-  const diff = covered(month) && covered(ly) ? (mean(month.map((d) => d.temp_avg)) ?? 0) - (mean(ly.map((d) => d.temp_avg)) ?? 0) : null;
+  // srovnání jen ze dnů, které čidlo změřilo v obou letech (jinak výpadky srovnání zkreslí)
+  const lyBy = new Map(ly.map((d) => [d.day.slice(8), d.temp_avg]));
+  const pairs = month.filter((d) => d.temp_avg !== null && lyBy.get(d.day.slice(8)) != null);
+  const measured = month.filter((d) => d.temp_avg !== null).length;
+  const diff = pairs.length >= 7
+    ? (mean(pairs.map((d) => d.temp_avg)) ?? 0) - (mean(pairs.map((d) => lyBy.get(d.day.slice(8)) ?? null)) ?? 0)
+    : null;
+  const partial = diff !== null && pairs.length < measured;
+  const winter = m <= 4 || m >= 10, summerSeason = m >= 5 && m <= 9;
   const cmpText = compareTemp(diff, `loni ${monthIn(m)}`, (n) => temp(n));
 
   return (
     <>
-      <section className="block">
-        <Stripes from={`${y}-01-01`} to={`${y}-12-31`} daily={yearQ.data ?? []} height={24} highlight={[from, to]}
-          legend={["leden", "prosinec"]} label={`Průměrné teploty roku ${y}`} onPick={onPick} />
-      </section>
+      {month.length > 0 && cmpText && (
+        <div className="lead-note">
+          <p>Průměrně {cmpText}</p>
+          {partial && <p className="lead-sub">Porovnáno {pairs.length} dní, které čidlo změřilo v obou letech</p>}
+        </div>
+      )}
+      {month.length > 0 && <MonthCalendar y={y} m={m} daily={month} today={pragueDay()} onPick={onPick} />}
       {month.length ? (
         <section className="block chart-card">
           <MonthBand days={days} daily={month} compare={compare ? ly : undefined} onPick={onPick}
             title="Nejnižší a nejvyšší teplota dne, srážky"
             label={`Denní minima a maxima, ${MONTHS[m - 1]} ${y}`} />
+          <div className="chart-foot">{toggle}</div>
         </section>
       ) : (
         yearQ.loading
           ? <section className="block chart-card"><ChartSkeleton text="Načítám" /></section>
           : <p className="chart-empty muted">{first && to < first ? `Stanice měří od ${dayLong(first)}` : "Pro tento měsíc nejsou data"}</p>
       )}
-      {month.length > 0 && <MonthCalendar y={y} m={m} daily={month} today={pragueDay()} onPick={onPick} />}
       {compare && !ly.length && !lyQ.loading && <NotMeasured first={first} periodEnd={`${y - 1}-${mm}-28`} />}
       {month.length > 0 && (
         <Ledger>
           {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayShort(hottest.day)} onClick={() => onPick(hottest.day)} />}
           {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayShort(coldest.day)} onClick={() => onPick(coldest.day)} />}
           <Row label="Srážky celkem" value={`${num(rain)} mm`} />
-          <Row label="Letní dny" value={String(summer)} sub="maximum aspoň 25 °C" />
-          <Row label="Mrazové dny" value={String(frost)} sub="minimum pod 0 °C" />
+          {(summer > 0 || summerSeason) && <Row label="Letní dny" value={String(summer)} sub="maximum aspoň 25 °C" />}
+          {(frost > 0 || winter) && <Row label="Mrazové dny" value={String(frost)} sub="minimum pod 0 °C" />}
         </Ledger>
       )}
       {gap > 0 && (
         <p className="compare-note muted">Venkovní čidlo nevysílalo {gap === 1 ? "1 den" : gap < 5 ? `${gap} dny` : `${gap} dní`}, teplota a srážky za ně chybí</p>
-      )}
-      {month.length > 0 && cmpText && (
-        <p className="compare-note">Průměrně {cmpText}</p>
       )}
     </>
   );
@@ -249,7 +258,7 @@ function pick(rows: Daily[], f: (d: Daily) => number | null, dir: 1 | -1): Daily
 }
 
 // ── Rok ──────────────────────────────────────────────────────────────────────
-function YearView({ y, first, compare, onPick, onPickDay }: { y: number; first: string | null; compare: boolean; onPick: (m: number) => void; onPickDay: (d: string) => void }) {
+function YearView({ y, first, compare, toggle, onPick, onPickDay }: { y: number; first: string | null; compare: boolean; toggle: ReactNode; onPick: (m: number) => void; onPickDay: (d: string) => void }) {
   const yearQ = useQuery(`year:${y}`, () => api.daily(`${y}-01-01`, `${y}-12-31`), [y]);
   const lyQ = useQuery(`year:${y - 1}`, () => (compare ? api.daily(`${y - 1}-01-01`, `${y - 1}-12-31`) : Promise.resolve([] as Daily[])), [y, compare]);
   const rows = yearQ.data ?? [];
@@ -265,7 +274,8 @@ function YearView({ y, first, compare, onPick, onPickDay }: { y: number; first: 
 
   return (
     <>
-      <section className="block">
+      <section className="block card stripes-card">
+        <h3 className="card-title">Každý den roku podle teploty</h3>
         <Stripes from={`${y}-01-01`} to={`${y}-12-31`} daily={rows} height={36} legend={["leden", "prosinec"]}
           label={`Průměrné teploty roku ${y}`} onPick={onPickDay} />
       </section>
@@ -274,6 +284,7 @@ function YearView({ y, first, compare, onPick, onPickDay }: { y: number; first: 
           <YearChart months={months} compare={compare ? lyMonths : undefined} onPick={onPick}
             title="Průměrné teploty a srážky po měsících"
             label={`Měsíční průměry a úhrny srážek, rok ${y}`} />
+          <div className="chart-foot">{toggle}</div>
         </section>
       ) : (
         yearQ.loading

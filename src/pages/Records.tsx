@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Ledger, Row, Stripes } from "../components/ui";
+import { Ledger, Row } from "../components/ui";
 import { api, type ClimateRow, type RecordKind, type RecordRow } from "../lib/data";
 import { MONTHS, dayLong, num, pragueDay } from "../lib/format";
 import { useQuery } from "../lib/hooks";
@@ -104,9 +104,7 @@ export default function Records() {
         <h2 className="section-title">Roky</h2>
         {years.map((yr) => (
           <article key={yr.year} className="year-block">
-            <h3 className="year-title">{yr.year}</h3>
-            <Stripes from={`${yr.year}-01-01`} to={`${yr.year}-12-31`} daily={dailyQ.data ?? []} height={32}
-              legend={["leden", "prosinec"]} label={`Průměrné teploty roku ${yr.year}`} onPick={openDay} />
+            <h3 className="card-title">{yr.year}</h3>
             <dl className="counts">
               <Count label="letní dny" n={yr.summer_days} hint="max ≥ 25 °C" />
               <Count label="tropické dny" n={yr.tropical_days} hint="max ≥ 30 °C" />

@@ -31,21 +31,22 @@ export function SunMoon({ now }: { now: number }) {
   const frac = Math.min(1, Math.max(0, (now - st.rise) / len));
   const up = now >= st.rise && now <= st.set;
   const m = moonPhase(now);
-  const W = 280, H = 90, x = 20 + frac * (W - 40);
+  const W = 280, H = 62, x = 20 + frac * (W - 40);
   // stejná kvadratická křivka jako dráha: y(t) = base - 2t(1-t)(base - ctrl)
-  const base = H - 14, ctrl = -H + 44;
+  const base = H - 10, ctrl = 16 - base;
   const y = base - 2 * frac * (1 - frac) * (base - ctrl);
   const dayTrend = diff === 0 ? "stejně dlouhý jako včera" : `o ${Math.abs(diff)} min ${diff > 0 ? "delší" : "kratší"} než včera`;
   const toFull = daysToFull(m.phase);
 
   return (
     <section className="block card sunmoon" aria-label="Slunce a měsíc">
+      <h3 className="card-title">Slunce a měsíc</h3>
       <div className="sun-arc">
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" aria-hidden>
-          <path d={`M 20 ${H - 14} Q ${W / 2} ${-H + 44} ${W - 20} ${H - 14}`} className="arc-track" />
-          <path d={`M 20 ${H - 14} Q ${W / 2} ${-H + 44} ${W - 20} ${H - 14}`} className="arc-done" pathLength={1}
+          <path d={`M 20 ${base} Q ${W / 2} ${ctrl} ${W - 20} ${base}`} className="arc-track" />
+          <path d={`M 20 ${base} Q ${W / 2} ${ctrl} ${W - 20} ${base}`} className="arc-done" pathLength={1}
             style={{ strokeDasharray: `${up ? frac : now > st.set ? 1 : 0} 1` }} />
-          <line x1={8} x2={W - 8} y1={H - 14} y2={H - 14} className="arc-horizon" />
+          <line x1={8} x2={W - 8} y1={base} y2={base} className="arc-horizon" />
           {up && <circle cx={x} cy={y} r={8} className="arc-sun" />}
         </svg>
         <div className="sun-times">

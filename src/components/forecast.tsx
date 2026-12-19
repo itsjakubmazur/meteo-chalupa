@@ -51,9 +51,12 @@ export function DayList({ days, today, nowTemp }: { days: DayFc[]; today: string
         const desc = describe(d.code);
         return (
           <li key={d.day} className="day-row" style={{ animationDelay: `${i * 60}ms` }}>
-            <span className="d-name">{label(d.day)}</span>
+            <span className="d-name">{label(d.day)}
+              {(d.precip >= 0.5 || (d.prob !== null && d.prob >= 30)) && (
+                <span className="d-rain">{d.precip >= 0.5 ? `${num(d.precip, d.precip < 10 ? 1 : 0)} mm` : `${d.prob} %`}</span>
+              )}
+            </span>
             <span className="d-icon" title={desc.text}><WeatherIcon kind={desc.icon} /></span>
-            <span className="d-rain">{d.precip >= 0.5 ? `${num(d.precip, d.precip < 10 ? 1 : 0)} mm` : d.prob !== null && d.prob >= 30 ? `${d.prob} %` : ""}</span>
             <span className="d-min">{num(d.tmin, 0)}°</span>
             <span className="d-bar" aria-hidden>
               <span className="d-fill" style={{

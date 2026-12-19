@@ -2,6 +2,11 @@ import { HashRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { TabBar } from "./components/ui";
 import { isDemo } from "./lib/data";
 import { useAutoRefresh } from "./lib/hooks";
+import { useReveal } from "./lib/reveal";
+
+// z ikony na ploše už návod k přidání ikony nedává smysl
+const standalone = typeof window !== "undefined" &&
+  (window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 import Garden from "./pages/Garden";
 import Help from "./pages/Help";
 import History from "./pages/History";
@@ -11,6 +16,7 @@ import Records from "./pages/Records";
 function Shell() {
   useAutoRefresh();
   const loc = useLocation();
+  useReveal(loc.pathname);
   return (
     <div className="app">
       {isDemo && <p className="demo-flag">Ukázková data</p>}
@@ -23,7 +29,7 @@ function Shell() {
           <Route path="/napoveda" element={<Help />} />
           <Route path="*" element={<Now />} />
         </Routes>
-        {loc.pathname !== "/napoveda" && (
+        {loc.pathname !== "/napoveda" && !standalone && (
           <p className="help-link"><Link to="/napoveda">Jak si dát ikonu na plochu</Link></p>
         )}
       </div>

@@ -10,6 +10,15 @@ import { useNavigate } from "react-router-dom";
 
 const TIP_ICON = { frost: Snowflake, snow: Snowflake, water: Droplet, sun: SunIcon, ok: Check };
 const dl = (d: string) => `${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
+/** Kdy přijde na řadu: do měsíce ve dnech, dál podle měsíce („začátkem února“). */
+function when(today: string, inDays: number) {
+  if (inDays <= 31) return `za ${inDays} ${plural(inDays, "den", "dny", "dní")}`;
+  const d = new Date(Date.parse(today) + inDays * 86400000);
+  const day = d.getUTCDate(), m = d.getUTCMonth();
+  const part = day <= 10 ? "začátkem" : day <= 20 ? "v polovině" : "koncem";
+  const GEN = ["ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince"];
+  return part === "v polovině" ? `v polovině ${GEN[m]}` : `${part} ${GEN[m]}`;
+}
 const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
 
 export default function Garden() {
@@ -56,12 +65,10 @@ export default function Garden() {
       )}
 
       <section className="block card crops">
-        <h2 className="section-title">Co teď sázet a dělat</h2>
+        <h2 className="card-title">Co teď sázet a dělat</h2>
         {!fcQ.data && <p className="muted">{fcQ.loading ? "Načítám předpověď" : "Předpověď se nepodařilo načíst"}</p>}
         {fcQ.data && active.length === 0 && (
-          <p className="crops-empty">
-            Teď je na zahradě klid{upcoming[0] ? `. Nejbližší: ${upcoming[0].crop.name.toLowerCase()}, ${upcoming[0].crop.action}, za ${upcoming[0].inDays} ${plural(upcoming[0].inDays, "den", "dny", "dní")}` : ""}
-          </p>
+          <p className="crops-empty">Teď je na zahradě klid. Tohle přijde na řadu jako další</p>
         )}
         <ul className="crop-list">
           {active.map((c, i) => (
@@ -79,15 +86,15 @@ export default function Garden() {
             </li>
           ))}
         </ul>
-        {upcoming.length > 0 && active.length > 0 && <h3 className="card-title upcoming-title">Brzy</h3>}
+        {upcoming.length > 0 && active.length > 0 && <h3 className="upcoming-title">Brzy</h3>}
         {upcoming.length > 0 && (
           <ul className="crop-list upcoming">
-            {upcoming.slice(active.length ? 0 : 1).map((c) => (
+            {upcoming.slice(0, active.length ? 4 : 3).map((c) => (
               <li key={c.crop.name + c.crop.action} className="crop upcoming">
                 <span className="crop-dot" aria-hidden />
                 <div className="crop-body">
                   <p className="crop-name">{c.crop.name} <span className="crop-action">{c.crop.action}</span></p>
-                  <p className="crop-status">za {c.inDays} {plural(c.inDays, "den", "dny", "dní")}</p>
+                  <p className="crop-status">{when(today, c.inDays)}</p>
                 </div>
               </li>
             ))}
@@ -99,25 +106,25 @@ export default function Garden() {
         <div className="card mini">
           <h3 className="card-title"><Droplet size={16} /> Voda</h3>
           <p className="mini-big">{rain7 === null ? "–" : `${num(rain7, rain7 >= 10 ? 0 : 1)} mm`}</p>
-          <p className="muted">za posledních 7 dní</p>
+          <p className="muted">za 7 dní</p>
           {rain30 !== null && (
-            <p className="mini-sub">za 30 dní {num(rain30, 0)} mm{lyRain30 !== null ? `, loni ${num(lyRain30, 0)}` : ""}</p>
+            <p className="mini-sub">Za 30 dní {num(rain30, 0)} mm{lyRain30 !== null ? `, loni ${num(lyRain30, 0)} mm` : ""}</p>
           )}
         </div>
         <div className="card mini">
           <h3 className="card-title"><Sprout size={16} /> Půda</h3>
           <p className="mini-big">{soilNow === null ? "–" : `${num(soilNow)} °C`}</p>
-          <p className="muted">v hloubce 6 cm</p>
+          <p className="muted">6 cm pod zemí</p>
           {soilWeek !== null && soilNow !== null && (
-            <p className="mini-sub">za týden asi {num(soilWeek)} °C {soilWeek > soilNow + 0.5 ? "↗" : soilWeek < soilNow - 0.5 ? "↘" : "→"}</p>
+            <p className="mini-sub">{soilWeek > soilNow + 0.5 ? "Ohřívá se" : soilWeek < soilNow - 0.5 ? "Chladne" : "Drží se"}, za týden asi {num(soilWeek)} °C</p>
           )}
         </div>
       </section>
 
       {years.length > 0 && (
         <section className="block card frosts">
-          <h2 className="section-title">Mrazy</h2>
-          <p className="muted">Podle teploměru na chalupě, mráz = noc pod 0 °C</p>
+          <h2 className="card-title">Mrazy</h2>
+          <p className="muted">Kdy teploměr na chalupě naposled a poprvé klesl pod 0 °C</p>
           {years.map((y) => {
             const f = frostDates(daily, y);
             const free = f.spring && f.autumn ? Math.round((Date.parse(f.autumn.day) - Date.parse(f.spring.day)) / 86400000) - 1 : null;

@@ -5,7 +5,7 @@ import { Barometer, Hygrometer, RainGauge, WindRose } from "../components/gauges
 import { Sky } from "../components/sky";
 import { SunMoon } from "../components/sunmoon";
 import { Radar } from "../components/radar";
-import { DayList, HourStrip, summary } from "../components/forecast";
+import { DayList, summary } from "../components/forecast";
 import { anchored, fetchForecast } from "../lib/forecast";
 import { ChartSkeleton, Notice, Stripes } from "../components/ui";
 import { api } from "../lib/data";
@@ -13,6 +13,13 @@ import { feelsLike, todayExtremes, todayPrecip, valueAgo } from "../lib/derive";
 import { tempColor } from "../lib/tempScale";
 import { addDays, ago, clock, dayLong, dayStart, num, pragueDay, temp } from "../lib/format";
 import { useNow, useQuery, useTween } from "../lib/hooks";
+
+/** „v 8:14“, „ve 3:09“: před dvojkou, trojkou, čtyřkou a 12–14 se říká „ve“ */
+function at(t: string | number) {
+  const c = clock(t);
+  const h = Number(c.split(":")[0]);
+  return `${[2, 3, 4, 12, 13, 14].includes(h) ? "ve" : "v"} ${c}`;
+}
 
 export default function Now() {
   const now = useNow(30000);
@@ -128,13 +135,23 @@ export default function Now() {
         )}
         {(min || max) && (
           <p className="hero-line">
-            dnes {min ? <>{num(min.v)} <span className="at">({clock(min.at)})</span></> : "–"} až{" "}
-            {max ? <>{temp(max.v)} <span className="at">({clock(max.at)})</span></> : "–"}
+            {min && <span className="nowrap">dnes nejméně {temp(min.v)} <span className="at">{at(min.at)}</span>{max ? "," : ""}</span>}{" "}
+            {max && <span className="nowrap">{min ? "" : "dnes "}nejvíc {temp(max.v)} <span className="at">{at(max.at)}</span></span>}
           </p>
         )}
         {lyText && <p className="hero-line ly-line">{lyText}</p>}
         {fcText && <p className="hero-line fc-line">{fcText}</p>}
       </section>}
+
+      {last && (
+        <section className="gauges" aria-label="Přístroje">
+          <Barometer p={last.pressure_hpa} p3h={p3h} />
+          <WindRose speed={last.wind_speed_kmh} gust={last.wind_gust_kmh} dir={last.wind_dir_deg} />
+          <Hygrometer rh={last.humidity} dew={last.dewpoint_c} />
+          <RainGauge today={rainToday ?? 0} week={week} rate={offline ? null : last.precip_rate_mm} />
+        </section>
+      )}
+      {hasUv && last && <p className="muted">UV index {num(last.uv, 0)}</p>}
 
       <section className="block chart-card" aria-label="Teplota a srážky za 24 hodin">
         {obs.length > 1 ? (
@@ -150,7 +167,6 @@ export default function Now() {
       {fcQ.data && (
         <section className="block chart-card forecast-card" aria-label="Předpověď">
           <div className="chart-head"><h3 className="chart-title">Předpověď</h3></div>
-          <HourStrip hours={fcHours} now={now} />
           <DayList days={fcQ.data.days} today={today} nowTemp={lastT?.temp_c ?? null} />
           <p className="fc-source">Model Open-Meteo pro Vendryni, upravený podle měření stanice</p>
         </section>
@@ -179,21 +195,13 @@ export default function Now() {
         </section>
       )}
 
-      <section className="block" aria-label="Posledních 30 dní">
+      <section className="block card stripes-card" aria-label="Posledních 30 dní">
+        <h3 className="card-title">Posledních 30 dní</h3>
         <Stripes from={stripeFrom} to={today} daily={dailyQ.data ?? []} label="Průměrná teplota posledních 30 dní"
-          legend={["před 30 dny", "dnes"]} onPick={(d) => nav(`/historie?v=den&d=${d}`)} />
+          legend={[dayLong(stripeFrom, false), "dnes"]} onPick={(d) => nav(`/historie?v=den&d=${d}`)} />
       </section>
 
 
-      {last && (
-        <section className="gauges" aria-label="Přístroje">
-          <Barometer p={last.pressure_hpa} p3h={p3h} />
-          <WindRose speed={last.wind_speed_kmh} gust={last.wind_gust_kmh} dir={last.wind_dir_deg} />
-          <Hygrometer rh={last.humidity} dew={last.dewpoint_c} />
-          <RainGauge today={rainToday ?? 0} week={week} rate={offline ? null : last.precip_rate_mm} />
-        </section>
-      )}
-      {hasUv && last && <p className="muted">UV index {num(last.uv, 0)}</p>}
 
       <AlertsCard />
     </main>

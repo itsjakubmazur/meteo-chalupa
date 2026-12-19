@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { CalendarDays, Gauge, Trophy } from "./icons";
 import type { Daily } from "../lib/data";
@@ -102,6 +102,30 @@ export function Row({ label, value, sub, onClick }: { label: ReactNode; value: R
 }
 
 // ── Spodní lišta: plovoucí skleněná bublina, aktivní záložka má vlastní kapku ─
+/** Sbalení lišty: při posunu dolů se schová do bubliny vlevo, při posunu nahoru se vrátí. */
+function useCollapsed(path: string): [boolean, (v: boolean) => void] {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => { setCollapsed(false); }, [path]);
+  useEffect(() => {
+    let lastY = window.scrollY, acc = 0, raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY, d = y - lastY; lastY = y;
+        if (window.innerWidth >= 900) return setCollapsed(false);
+        // malé záškuby prstem neřešíme: rozhoduje součet pohybu jedním směrem
+        acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+        const atBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 4;
+        if (y < 60 || acc < -24 || atBottom) setCollapsed(false);
+        else if (acc > 24) setCollapsed(true);
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, []);
+  return [collapsed, setCollapsed];
+}
+
 export function TabBar() {
   const loc = useLocation();
   const tabs = [
@@ -110,16 +134,24 @@ export function TabBar() {
     { to: "/rekordy", label: "Rekordy", icon: Trophy },
   ];
   const idx = tabs.findIndex((t) => (t.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(t.to)));
+  const [collapsed, setCollapsed] = useCollapsed(loc.pathname);
+  const Active = tabs[Math.max(0, idx)].icon;
   return (
-    <nav className={idx < 0 ? "tabbar none" : "tabbar"} aria-label="Hlavní navigace"
-      style={{ ["--i" as string]: Math.max(0, idx) }}>
-      {tabs.map(({ to, label, icon: Icon }) => (
-        <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "tab active" : "tab")}>
-          <Icon size={20} strokeWidth={1.6} />
-          <span>{label}</span>
-        </NavLink>
-      ))}
-    </nav>
+    <>
+      <nav className={`tabbar${idx < 0 ? " none" : ""}${collapsed ? " collapsed" : ""}`} aria-label="Hlavní navigace"
+        style={{ ["--i" as string]: Math.max(0, idx) }} aria-hidden={collapsed || undefined} inert={collapsed || undefined}>
+        {tabs.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "tab active" : "tab")}>
+            <Icon size={20} strokeWidth={1.6} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+      <button type="button" className={collapsed ? "tab-mini on" : "tab-mini"} aria-label="Ukázat menu"
+        tabIndex={collapsed ? 0 : -1} aria-hidden={!collapsed || undefined} onClick={() => setCollapsed(false)}>
+        <Active size={22} strokeWidth={1.7} />
+      </button>
+    </>
   );
 }
 

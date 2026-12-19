@@ -9,6 +9,7 @@ import { anchored, fetchForecast } from "../lib/forecast";
 import { ChartSkeleton, Notice, Stripes } from "../components/ui";
 import { api } from "../lib/data";
 import { feelsLike, todayExtremes, todayPrecip, valueAgo } from "../lib/derive";
+import { tempColor } from "../lib/tempScale";
 import { addDays, ago, clock, dayLong, dayStart, num, pragueDay, temp } from "../lib/format";
 import { useNow, useQuery, useTween } from "../lib/hooks";
 
@@ -22,6 +23,19 @@ export default function Now() {
   const today = pragueDay(now);
   const stripeFrom = addDays(today, -29);
   const dailyQ = useQuery(`daily30:${today}`, () => api.daily(stripeFrom, today), [today]);
+  // loni ve stejnou dobu (±20 min) a tentýž den v předchozích letech
+  const lyDay = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const lyT = dayStart(lyDay) + (now - dayStart(today));
+  const lyQ = useQuery(`lynow:${slot}`, () => api.obs(new Date(lyT - 1200000).toISOString(), new Date(lyT + 1200000).toISOString()), [slot]);
+  const pastDaysQ = useQuery(`thisday:${today}`, async () => {
+    const out = [];
+    for (let y = Number(today.slice(0, 4)) - 1; y >= 2025; y--) {
+      const d = `${y}${today.slice(4)}`;
+      const r = await api.daily(d, d);
+      if (r[0]) out.push(r[0]);
+    }
+    return out;
+  }, [today]);
 
   // předpověď: obnovuje se po půlhodinách
   const fcSlot = Math.floor(now / 1800000);
@@ -60,6 +74,11 @@ export default function Now() {
     : Math.abs(diff) < 0.05 ? "za hodinu beze změny"
     : `za hodinu o ${num(Math.abs(diff))} °C ${diff > 0 ? "tepleji" : "chladněji"}`;
 
+  const lyObs = (lyQ.data ?? []).filter((o) => o.temp_c !== null)
+    .sort((a, b) => Math.abs(Date.parse(a.obs_time) - lyT) - Math.abs(Date.parse(b.obs_time) - lyT))[0] ?? null;
+  const lyDiff = lyObs && lastT?.temp_c != null ? lastT.temp_c - lyObs.temp_c! : null;
+  const lyText = lyObs ? `loni touto dobou ${temp(lyObs.temp_c)}${lyDiff === null ? "" : Math.abs(lyDiff) < 0.5 ? ", skoro stejně" : `, teď o ${num(Math.abs(lyDiff))} °C ${lyDiff > 0 ? "tepleji" : "chladněji"}`}` : null;
+
   const week = dailyQ.data
     ? dailyQ.data.filter((d) => d.day >= addDays(today, -6) && d.day < today).reduce((a, d) => a + (d.precip_mm ?? 0), 0) + (rainToday ?? 0)
     : null;
@@ -97,7 +116,7 @@ export default function Now() {
       )}
 
       {(last || obsQ.loading) && <section className="hero" aria-label="Aktuální teplota">
-        <p className="big-temp">
+        <p className="big-temp" style={tNow !== null ? { color: `color-mix(in oklab, ${tempColor(tNow)} 55%, var(--ink))` } : undefined}>
           {tNow === null ? <span className="ph" aria-label="Načítám" /> : num(tNow)}<span className="unit">°C</span>
         </p>
         {lastT && (
@@ -112,6 +131,7 @@ export default function Now() {
             {max ? <>{temp(max.v)} <span className="at">({clock(max.at)})</span></> : "–"}
           </p>
         )}
+        {lyText && <p className="hero-line ly-line">{lyText}</p>}
         {fcText && <p className="hero-line fc-line">{fcText}</p>}
       </section>}
 
@@ -137,6 +157,25 @@ export default function Now() {
       {fcQ.error && !fcQ.data && <Notice>Předpověď se teď nepodařilo načíst</Notice>}
 
       <SunMoon now={now} />
+
+      {(pastDaysQ.data?.length ?? 0) > 0 && (
+        <section className="block card thisday" aria-label="Tento den v minulých letech">
+          <h3 className="card-title">{dayLong(today, false)} {pastDaysQ.data!.length === 1 ? "loni" : "v minulých letech"}</h3>
+          {pastDaysQ.data!.map((d) => (
+            <button key={d.day} type="button" className="thisday-row" onClick={() => nav(`/historie?v=den&d=${d.day}`)}>
+              <span className="td-year">{d.day.slice(0, 4)}</span>
+              <span className="td-range">
+                {d.temp_max !== null ? <>
+                  <span className="td-dot" style={{ background: tempColor(d.temp_min) }} />{num(d.temp_min)} až {temp(d.temp_max)}
+                  <span className="td-dot" style={{ background: tempColor(d.temp_max) }} />
+                </> : <span className="muted">teplota chybí</span>}
+              </span>
+              <span className="td-rain">{(d.precip_mm ?? 0) >= 0.1 ? `${num(d.precip_mm)} mm` : "sucho"}</span>
+              <span className="td-go" aria-hidden>›</span>
+            </button>
+          ))}
+        </section>
+      )}
 
       <section className="block" aria-label="Posledních 30 dní">
         <Stripes from={stripeFrom} to={today} daily={dailyQ.data ?? []} label="Průměrná teplota posledních 30 dní"

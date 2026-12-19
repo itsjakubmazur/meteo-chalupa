@@ -531,6 +531,23 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .g-unit { font-size: 15px; font-weight: 400; color: var(--ink-3); }
 .g-sub { font-size: 14px; color: var(--ink-2); min-height: 1.4em; }
 
+/* ── Tento den ────────────────────────────────────────────────────────── */
+.big-temp { transition: color 800ms var(--ease); }
+.ly-line { color: var(--ink-2); }
+.thisday { gap: 0; }
+.thisday .card-title { margin-bottom: var(--s2); }
+.thisday-row {
+  display: grid; grid-template-columns: 3.2em 1fr auto 12px; align-items: center; gap: var(--s3);
+  min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--rule);
+  background: none; text-align: left; cursor: pointer;
+}
+.thisday-row:active { background: var(--paper-2); }
+.td-year { color: var(--ink-3); }
+.td-range { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.td-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.td-rain { color: var(--rain); font-size: 15px; }
+.td-go { color: var(--ink-3); font-size: 20px; }
+
 /* ── Výběr času v Dni ────────────────────────────────────────────────────── */
 .time-pick {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);

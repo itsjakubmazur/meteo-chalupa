@@ -1,12 +1,15 @@
 import { useNavigate } from "react-router-dom";
 import { TempCurve } from "../components/charts";
 import { AlertsCard } from "../components/alerts";
+import { Barometer, Hygrometer, RainGauge, WindRose } from "../components/gauges";
+import { Sky } from "../components/sky";
+import { SunMoon } from "../components/sunmoon";
 import { DayList, HourStrip, summary } from "../components/forecast";
 import { anchored, fetchForecast } from "../lib/forecast";
-import { ChartSkeleton, Ledger, Notice, Row, Stripes, WindArrow } from "../components/ui";
+import { ChartSkeleton, Notice, Stripes } from "../components/ui";
 import { api } from "../lib/data";
 import { feelsLike, todayExtremes, todayPrecip, valueAgo } from "../lib/derive";
-import { addDays, ago, clock, dayLong, dayStart, num, pragueDay, temp, windDir } from "../lib/format";
+import { addDays, ago, clock, dayLong, dayStart, num, pragueDay, temp } from "../lib/format";
 import { useNow, useQuery, useTween } from "../lib/hooks";
 
 export default function Now() {
@@ -22,7 +25,7 @@ export default function Now() {
 
   // předpověď: obnovuje se po půlhodinách
   const fcSlot = Math.floor(now / 1800000);
-  const fcQ = useQuery(`fc:${fcSlot}`, fetchForecast, [fcSlot]);
+  const fcQ = useQuery(`fc2:${fcSlot}`, fetchForecast, [fcSlot]);
 
   const obs = obsQ.data ?? [];
   const last = obs.at(-1) ?? null;
@@ -41,22 +44,31 @@ export default function Now() {
 
   const fcHours = fcQ.data ? anchored(fcQ.data.hours, lastT ? { t: Date.parse(lastT.obs_time), temp: lastT.temp_c! } : null) : [];
   const fcText = fcHours.length ? summary(fcHours, now) : null;
+  const curH = fcHours.find((h) => h.t <= now && h.t + 3600000 > now) ?? null;
+  const code = curH?.code ?? -1;
+  const rainingNow = !offline && (last?.precip_rate_mm ?? 0) > 0;
+  const skyWeather = {
+    cloud: curH?.cloud ?? null,
+    rain: rainingNow || (curH !== null && curH.precip >= 0.2 && (code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95)),
+    snow: curH !== null && (curH.snow > 0 || (code >= 71 && code <= 77) || code === 85 || code === 86),
+    fog: code === 45 || code === 48,
+    storm: code >= 95,
+  };
 
   const diff = lastT?.temp_c != null && hourAgo != null ? lastT.temp_c - hourAgo : null;
   const diffText = diff === null ? null
     : Math.abs(diff) < 0.05 ? "za hodinu beze změny"
     : `za hodinu o ${num(Math.abs(diff))} °C ${diff > 0 ? "tepleji" : "chladněji"}`;
 
-  const pTrend = last?.pressure_hpa != null && p3h != null ? last.pressure_hpa - p3h : null;
-  const pArrow = pTrend === null ? "" : pTrend > 0.5 ? "↗" : pTrend < -0.5 ? "↘" : "→";
-  const pTrendText = pTrend === null ? undefined
-    : Math.abs(pTrend) <= 0.5 ? "za 3 h beze změny"
-    : `za 3 h ${pTrend > 0 ? "stoupl" : "klesl"} o ${num(Math.abs(pTrend))} hPa`;
+  const week = dailyQ.data
+    ? dailyQ.data.filter((d) => d.day >= addDays(today, -6) && d.day < today).reduce((a, d) => a + (d.precip_mm ?? 0), 0) + (rainToday ?? 0)
+    : null;
 
   const hasUv = obs.some((o) => o.uv !== null && o.uv > 0);
 
   return (
     <main className="screen now">
+      <Sky now={now} weather={skyWeather} />
       <header className="now-head">
         <h1>Chalupa</h1>
         <p className="updated" aria-live="polite">
@@ -124,6 +136,8 @@ export default function Now() {
       )}
       {fcQ.error && !fcQ.data && <Notice>Předpověď se teď nepodařilo načíst</Notice>}
 
+      <SunMoon now={now} />
+
       <section className="block" aria-label="Posledních 30 dní">
         <Stripes from={stripeFrom} to={today} daily={dailyQ.data ?? []} label="Průměrná teplota posledních 30 dní"
           legend={["před 30 dny", "dnes"]} onPick={(d) => nav(`/historie?v=den&d=${d}`)} />
@@ -131,16 +145,14 @@ export default function Now() {
 
 
       {last && (
-        <Ledger>
-          <Row label="Vlhkost" value={`${num(last.humidity, 0)} %`} />
-          <Row label="Tlak" value={<>{num(last.pressure_hpa, 0)} hPa <span className="arrow" aria-hidden>{pArrow}</span></>} sub={pTrendText} />
-          <Row label="Vítr" value={<>{num(last.wind_speed_kmh, 0)} km/h {windDir(last.wind_dir_deg)} <WindArrow deg={last.wind_dir_deg} /></>}
-            sub={last.wind_gust_kmh != null ? `nárazy ${num(last.wind_gust_kmh, 0)} km/h` : undefined} />
-          <Row label="Srážky dnes" value={rainToday ? `${num(rainToday)} mm` : "bez srážek"}
-            sub={last.precip_rate_mm && last.precip_rate_mm > 0 ? `právě prší ${num(last.precip_rate_mm)} mm/h` : undefined} />
-          {hasUv && <Row label="UV index" value={num(last.uv, 0)} />}
-        </Ledger>
+        <section className="gauges" aria-label="Přístroje">
+          <Barometer p={last.pressure_hpa} p3h={p3h} />
+          <WindRose speed={last.wind_speed_kmh} gust={last.wind_gust_kmh} dir={last.wind_dir_deg} />
+          <Hygrometer rh={last.humidity} dew={last.dewpoint_c} />
+          <RainGauge today={rainToday ?? 0} week={week} rate={offline ? null : last.precip_rate_mm} />
+        </section>
       )}
+      {hasUv && last && <p className="muted">UV index {num(last.uv, 0)}</p>}
 
       <AlertsCard />
     </main>

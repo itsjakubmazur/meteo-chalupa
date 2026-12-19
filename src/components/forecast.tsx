@@ -34,7 +34,7 @@ export function HourStrip({ hours, now }: { hours: HourFc[]; now: number }) {
 }
 
 export function DayList({ days, today, nowTemp }: { days: DayFc[]; today: string; nowTemp: number | null }) {
-  const list = days.filter((d) => d.day >= today).slice(0, 5);
+  const list = days.filter((d) => d.day >= today).slice(0, 7);
   if (!list.length) return null;
   const lo = Math.min(...list.map((d) => d.tmin)), hi = Math.max(...list.map((d) => d.tmax));
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;

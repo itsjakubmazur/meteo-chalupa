@@ -13,6 +13,10 @@ export type HourFc = {
   code: number;         // WMO kód počasí
   gust: number | null;  // km/h
   isDay: boolean;
+  cloud: number | null; // % pokrytí oblohy
+  snow: number;         // cm sněhu za hodinu
+  soil: number | null;  // °C půda v 6 cm
+  et0: number;          // mm výpar za hodinu
 };
 
 export type DayFc = {
@@ -22,6 +26,8 @@ export type DayFc = {
   tmax: number;
   precip: number;
   prob: number | null;
+  snow: number;         // cm
+  et0: number;          // mm výpar za den
 };
 
 export type Forecast = { hours: HourFc[]; days: DayFc[]; fetchedAt: number };
@@ -29,9 +35,9 @@ export type Forecast = { hours: HourFc[]; days: DayFc[]; fetchedAt: number };
 export async function fetchForecast(): Promise<Forecast> {
   const q = new URLSearchParams({
     latitude: String(LAT), longitude: String(LON),
-    hourly: "temperature_2m,precipitation,precipitation_probability,weather_code,wind_gusts_10m,is_day",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max",
-    timezone: "Europe/Prague", timeformat: "unixtime", forecast_days: "5", past_hours: "2",
+    hourly: "temperature_2m,precipitation,precipitation_probability,weather_code,wind_gusts_10m,is_day,cloud_cover,snowfall,soil_temperature_6cm,et0_fao_evapotranspiration",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,snowfall_sum,et0_fao_evapotranspiration",
+    timezone: "Europe/Prague", timeformat: "unixtime", forecast_days: "16", past_hours: "2",
     wind_speed_unit: "kmh",
   });
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
@@ -46,6 +52,10 @@ export async function fetchForecast(): Promise<Forecast> {
     code: h.weather_code[i],
     gust: h.wind_gusts_10m?.[i] ?? null,
     isDay: h.is_day?.[i] === 1,
+    cloud: h.cloud_cover?.[i] ?? null,
+    snow: h.snowfall?.[i] ?? 0,
+    soil: h.soil_temperature_6cm?.[i] ?? null,
+    et0: h.et0_fao_evapotranspiration?.[i] ?? 0,
   }));
   const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" });
   const days: DayFc[] = d.time.map((t: number, i: number) => ({
@@ -55,6 +65,8 @@ export async function fetchForecast(): Promise<Forecast> {
     tmax: d.temperature_2m_max[i],
     precip: d.precipitation_sum[i] ?? 0,
     prob: d.precipitation_probability_max?.[i] ?? null,
+    snow: d.snowfall_sum?.[i] ?? 0,
+    et0: d.et0_fao_evapotranspiration?.[i] ?? 0,
   }));
   return { hours, days, fetchedAt: Date.now() };
 }

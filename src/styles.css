@@ -413,6 +413,124 @@ a { color: var(--accent); text-underline-offset: 3px; }
 }
 .help-link a { color: var(--ink-3); }
 
+/* ── Živá obloha ────────────────────────────────────────────────────────── */
+.screen.now { position: relative; }
+.screen.now > *:not(.sky) { position: relative; z-index: 1; }
+.sky {
+  position: absolute; z-index: 0; pointer-events: none;
+  top: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+  height: calc(600px + env(safe-area-inset-top));
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 62%, var(--sky) 100%);
+  transition: background 1.2s var(--ease);
+  animation: sky-in 900ms var(--ease) both;
+}
+@keyframes sky-in { from { opacity: 0; } }
+.sky-sun {
+  position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+  background: radial-gradient(circle, #FFF8E6 0 28%, rgba(255, 226, 160, 0.85) 36%, rgba(255, 214, 150, 0.35) 55%, rgba(255, 214, 150, 0) 72%);
+  box-shadow: 0 0 120px 60px rgba(255, 228, 180, 0.45);
+  animation: sun-in 1.4s var(--ease) both;
+}
+@keyframes sun-in { from { transform: translateY(24px) scale(0.8); opacity: 0; } }
+.sky-cloud {
+  position: absolute; height: 46px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  filter: blur(10px);
+  animation: drift 60s ease-in-out infinite alternate;
+}
+.sky-cloud::before, .sky-cloud::after {
+  content: ""; position: absolute; border-radius: 50%; background: inherit;
+}
+.sky-cloud::before { width: 46%; height: 160%; left: 16%; bottom: 20%; }
+.sky-cloud::after { width: 34%; height: 130%; left: 50%; bottom: 25%; }
+.sky-cloud.c0 { width: 220px; top: 14%; left: 52%; }
+.sky-cloud.c1 { width: 160px; top: 30%; left: 4%; animation-duration: 80s; animation-delay: -20s; }
+.sky-cloud.c2 { width: 260px; top: 46%; left: 60%; animation-duration: 70s; animation-delay: -40s; }
+.sky-cloud.c3 { width: 180px; top: 8%; left: 18%; animation-duration: 90s; }
+.sky-cloud.c4 { width: 300px; top: 58%; left: 10%; animation-duration: 75s; animation-delay: -10s; }
+@keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+.sky-fog {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 20%, rgba(255,255,255,0.7) 70%, rgba(255,255,255,0) 100%);
+}
+.sky-rain, .sky-snow {
+  position: absolute; inset: -40px 0 0 0;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 50%, transparent 85%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 50%, transparent 85%);
+}
+.sky-rain {
+  background-image:
+    repeating-linear-gradient(104deg, transparent 0 22px, rgba(60, 110, 150, 0.22) 22px 23px, transparent 23px 41px),
+    repeating-linear-gradient(100deg, transparent 0 37px, rgba(60, 110, 150, 0.14) 37px 38px, transparent 38px 61px);
+  background-size: 100% 90px, 100% 130px;
+  animation: rain 0.7s linear infinite;
+}
+@keyframes rain { to { background-position: -18px 90px, -22px 130px; } }
+.sky-snow {
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,0.95) 0 2px, transparent 2.5px),
+    radial-gradient(circle, rgba(255,255,255,0.8) 0 1.5px, transparent 2px);
+  background-size: 60px 60px, 37px 37px;
+  background-position: 0 0, 18px 11px;
+  animation: snow 9s linear infinite;
+}
+@keyframes snow { to { background-position: 30px 600px, -20px 600px; } }
+.sky-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash 9s infinite; }
+@keyframes flash { 0%, 92%, 96%, 100% { opacity: 0; } 93%, 95% { opacity: 0.5; } }
+
+/* ── Karty obecně ──────────────────────────────────────────────────────── */
+.card { background: var(--paper); border-radius: var(--r-card); padding: var(--s5); }
+.card-title { font-size: 15px; color: var(--ink-2); font-weight: 400; }
+
+/* ── Slunce a měsíc ───────────────────────────────────────────────────── */
+.sunmoon { gap: var(--s3); }
+.sun-arc svg { display: block; overflow: visible; }
+.arc-track { fill: none; stroke: var(--rule-strong); stroke-width: 2; stroke-dasharray: 2 5; }
+.arc-done { fill: none; stroke: #E9B44C; stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 1.2s var(--ease); animation: arc-in 1.4s var(--ease) both; }
+@keyframes arc-in { from { stroke-dasharray: 0 1; } }
+.arc-horizon { stroke: var(--rule-strong); stroke-width: 1; }
+.arc-sun { fill: #F5C451; stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 8px rgba(245, 180, 60, 0.7)); animation: pop-in 600ms 900ms cubic-bezier(0.34, 1.56, 0.5, 1) both; }
+@keyframes pop-in { from { transform: scale(0); transform-box: fill-box; transform-origin: center; } }
+.sun-times { display: flex; justify-content: space-between; font-size: 17px; margin-top: var(--s1); }
+.sun-times .muted { font-size: 15px; margin-right: var(--s1); }
+.sun-len { color: var(--ink-2); }
+.moon-row { display: flex; align-items: center; gap: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.moon-dark { fill: #E3E7EE; }
+.moon-lit { fill: #F6EBC8; stroke: #E8D9A6; stroke-width: 1; }
+.moon-name { font-weight: 500; }
+
+/* ── Přístroje ────────────────────────────────────────────────────────── */
+.gauges { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.gauge { display: flex; flex-direction: column; padding: var(--s4) var(--s4) var(--s4); gap: 2px; animation: rise 500ms var(--ease) both; }
+.gauge:nth-child(2) { animation-delay: 60ms; } .gauge:nth-child(3) { animation-delay: 120ms; } .gauge:nth-child(4) { animation-delay: 180ms; }
+.gauge-svg { width: 100%; max-width: 150px; align-self: center; margin: var(--s1) 0 var(--s1); overflow: visible; }
+.g-track { fill: none; stroke: var(--paper-2); stroke-width: 6; stroke-linecap: round; }
+.g-tick { stroke: var(--ink-3); stroke-width: 1; opacity: 0.5; }
+.g-tick.major { stroke-width: 1.6; opacity: 0.9; }
+.g-needle { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; transform-origin: 60px 62px; transition: transform 1.3s cubic-bezier(0.34, 1.3, 0.5, 1); }
+.g-needle.ghost { stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 2 3; opacity: 0.7; transition: none; }
+.g-hub { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.g-end { font-size: 9px; fill: var(--ink-3); font-family: var(--font); }
+.g-cardinal { font-size: 10px; fill: var(--ink-3); font-family: var(--font); font-weight: 500; }
+.g-wind { transform-origin: 60px 48px; transition: transform 1.4s cubic-bezier(0.34, 1.25, 0.5, 1); }
+.g-arrow { fill: var(--accent); }
+.g-arrow-tail { fill: var(--accent); opacity: 0.35; }
+.g-ring-track { fill: none; stroke: var(--paper-2); stroke-width: 8; }
+.g-ring { fill: none; stroke: #6FA9C9; stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray 1.3s var(--ease); }
+.g-center { font-size: 24px; font-weight: 500; fill: var(--ink); font-family: var(--font); }
+.g-center-unit { font-size: 11px; fill: var(--ink-3); font-family: var(--font); }
+.g-tube { fill: var(--paper-2); }
+.g-water { fill: var(--rain); opacity: 0.75; transition: y 1.4s var(--ease); }
+.g-wave { fill: #fff; opacity: 0.35; animation: wave 1.6s ease-in-out infinite alternate; }
+@keyframes wave { to { transform: translateX(4px); } }
+.g-drop { stroke: var(--rain); stroke-width: 1.5; stroke-linecap: round; animation: drop 0.9s linear infinite; }
+@keyframes drop { from { transform: translateY(-8px); opacity: 0; } 50% { opacity: 1; } to { transform: translateY(10px); opacity: 0; } }
+.g-value { font-size: 22px; font-weight: 500; line-height: 1.2; }
+.g-value.small { font-size: 19px; }
+.g-unit { font-size: 15px; font-weight: 400; color: var(--ink-3); }
+.g-sub { font-size: 14px; color: var(--ink-2); min-height: 1.4em; }
+
 /* ── Výběr času v Dni ────────────────────────────────────────────────────── */
 .time-pick {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);

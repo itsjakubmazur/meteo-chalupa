@@ -11,6 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      injectRegister: false,
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg"],
       manifest: {
         name: "Meteo Chalupa",
@@ -30,6 +31,9 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ["push-sw.js"],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         navigateFallback: `${BASE}index.html`,
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         runtimeCaching: [

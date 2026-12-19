@@ -219,7 +219,7 @@ function MonthView({ y, m, first, compare, toggle, onPick }: { y: number; m: num
       )}
       {month.length > 0 && <MonthCalendar y={y} m={m} daily={month} today={pragueDay()} onPick={onPick} />}
       {month.length ? (
-        <section className="block chart-card">
+        <section className="block chart-card side-chart">
           <MonthBand days={days} daily={month} compare={compare ? ly : undefined} onPick={onPick}
             title="Nejnižší a nejvyšší teplota dne, srážky"
             label={`Denní minima a maxima, ${MONTHS[m - 1]} ${y}`} />
@@ -280,7 +280,7 @@ function YearView({ y, first, compare, toggle, onPick, onPickDay }: { y: number;
           label={`Průměrné teploty roku ${y}`} onPick={onPickDay} />
       </section>
       {rows.length ? (
-        <section className="block chart-card">
+        <section className="block chart-card side-chart">
           <YearChart months={months} compare={compare ? lyMonths : undefined} onPick={onPick}
             title="Průměrné teploty a srážky po měsících"
             label={`Měsíční průměry a úhrny srážek, rok ${y}`} />

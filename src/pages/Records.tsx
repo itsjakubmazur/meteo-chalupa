@@ -55,7 +55,7 @@ export default function Records() {
 
       <HeatingCard daily={dailyQ.data ?? []} today={today} />
 
-      <section className="block">
+      <section className="block timeline-block">
         <h2 className="section-title">Okamžiky stanice</h2>
         {allQ.data?.length && dailyQ.data ? (
           <ol className="timeline">
@@ -76,7 +76,7 @@ export default function Records() {
         )}
       </section>
 
-      <section className="block">
+      <section className="block month-block">
         <div className="section-row">
           <h2 className="section-title">Podle měsíců</h2>
           <label className="select">
@@ -100,7 +100,7 @@ export default function Records() {
         )}
       </section>
 
-      <section className="block">
+      <section className="block years-block">
         <h2 className="section-title">Roky</h2>
         {years.map((yr) => (
           <article key={yr.year} className="year-block">

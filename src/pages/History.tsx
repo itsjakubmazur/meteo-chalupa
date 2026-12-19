@@ -120,8 +120,36 @@ function DayView({ day, first, compare }: { day: string; first: string | null; c
       ? <section className="block chart-card"><ChartSkeleton text="Načítám" /></section>
       : <p className="chart-empty muted">{first && day < first ? `Stanice měří od ${dayLong(first)}` : "Pro tento den nejsou data"}</p>;
   }
+  // výběr času: přesune kurzor ve všech grafech na nejbližší měření
+  const times = obs.map((o) => Date.parse(o.obs_time));
+  const jump = (t: number) => {
+    let best = times[0];
+    for (const x of times) if (Math.abs(x - t) < Math.abs(best - t)) best = x;
+    setCur(best);
+  };
+  const hhmm = cur !== null ? clock(cur).padStart(5, "0") : "";
+  const onTime = (v: string) => {
+    const [h, m] = v.split(":").map(Number);
+    if (Number.isFinite(h) && Number.isFinite(m)) jump(from + (h * 60 + m) * 60000);
+  };
+  const picks: { label: string; t: number }[] = [
+    dd?.temp_min_at ? { label: "nejchladněji", t: Date.parse(dd.temp_min_at) } : null,
+    dd?.temp_max_at ? { label: "nejtepleji", t: Date.parse(dd.temp_max_at) } : null,
+  ].filter(Boolean) as { label: string; t: number }[];
+
   return (
     <>
+      <div className="time-pick">
+        <label>
+          <span>Ukázat hodnoty v</span>
+          <input type="time" step={300} value={hhmm} onChange={(e) => onTime(e.target.value)} aria-label="Čas" />
+        </label>
+        {picks.map((p) => (
+          <button key={p.label} type="button" className={cur !== null && Math.abs(cur - p.t) < 300000 ? "chip on" : "chip"}
+            onClick={() => jump(p.t)}>{p.label}</button>
+        ))}
+        {cur !== null && <button type="button" className="chip ghost" onClick={() => setCur(null)} aria-label="Zrušit výběr času">zrušit</button>}
+      </div>
       <section className="block chart-card">
         <TempCurve obs={obs} from={from} to={to} compare={ly} height={250} cursor={cursor} title="Teplota a srážky"
           label={`Teplota ${dayLong(day)}`} />

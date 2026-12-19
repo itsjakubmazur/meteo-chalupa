@@ -1,7 +1,8 @@
 // Edge Function `meteo-collect`: jediné místo (kromě scripts/probe.ts), které volá WU.
 //
-// POST {"task": "current"}   každých 10 min (pg_cron)  → observations/current
-// POST {"task": "rapid"}     každou hodinu (pg_cron)   → observations/all/1day
+// POST {"task": "current"}   ručně (cron je od 2026-12-19 vypnutý) → observations/current
+// POST {"task": "rapid"}     každých 15 min (pg_cron)  → observations/all/1day
+//                            (1 volání vrátí celých 24 h po 5 min včetně nejnovějšího měření)
 // POST {"task": "backfill"}  každých 5 min v noci       → history/all, den po dni
 // POST {"task": "status"}    bez volání WU, přehled stavu
 //
@@ -119,7 +120,7 @@ async function taskCurrent() {
 
 // ── rapid (all/1day: 5min data za posledních 24 h) ────────────────────────────
 async function taskRapid() {
-  if ((await minutesSinceLast("rapid")) < 50) return { skipped: "příliš brzy" };
+  if ((await minutesSinceLast("rapid")) < 12) return { skipped: "příliš brzy" };
   const s = await settings();
   if ((await callsTodayUtc(["current", "rapid"])) >= Number(s.collect_daily_budget ?? 200)) {
     return { skipped: "denní rozpočet vyčerpán" };
@@ -127,6 +128,7 @@ async function taskRapid() {
   const r = await wu("observations/all/1day", {}, "rapid", null);
   if (r.status !== 200) return { wu_status: r.status };
   const n = await upsert(parseAggregated(r.json?.observations ?? [], STATION, "rapid"));
+  await sql`select meteo.apply_qc(${STATION}, now() - interval '2 hours', now())`;
   await sql`
     select meteo.refresh_daily_summary(${STATION},
       ((now() at time zone 'Europe/Prague')::date - 1),

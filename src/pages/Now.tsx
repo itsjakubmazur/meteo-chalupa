@@ -34,7 +34,7 @@ export default function Now() {
   const rainToday = todayPrecip(obs);
   const feels = last ? feelsLike(last) : null;
   const ageMin = last ? (now - Date.parse(last.obs_time)) / 60000 : null;
-  const offline = ageMin !== null && ageMin > 30;
+  const offline = ageMin !== null && ageMin > 40;
   // stanice posílá, ale venkovní čidlo ne: typicky vybité baterie
   const sensorGap = !offline && last && (!lastT || now - Date.parse(lastT.obs_time) > 3 * 3600000);
 

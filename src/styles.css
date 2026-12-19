@@ -432,6 +432,28 @@ a { color: var(--accent); text-underline-offset: 3px; }
 }
 .help-link a { color: var(--ink-3); }
 
+/* ── Výběr času v Dni ────────────────────────────────────────────────────── */
+.time-pick {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);
+  margin-top: var(--s4);
+}
+.time-pick label { display: flex; align-items: center; gap: var(--s2); color: var(--ink-2); margin-right: var(--s1); }
+.time-pick input {
+  min-height: 44px; padding: 0 var(--s3);
+  border: 1px solid var(--rule-strong); border-radius: var(--r-control);
+  background: var(--paper); font-variant-numeric: tabular-nums;
+}
+.chip {
+  min-height: 44px; padding: 0 var(--s4);
+  border: 0; border-radius: 999px;
+  background: var(--paper-2); color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 120ms var(--ease);
+}
+.chip:active { transform: scale(0.96); }
+.chip.on { background: var(--accent-soft); color: var(--accent); }
+.chip.ghost { background: transparent; color: var(--ink-3); }
+
 /* ── Předpověď ──────────────────────────────────────────────────────────── */
 .forecast-line { stroke-dasharray: 0.1 6; stroke-width: 3.5; }
 .now-mark line { stroke: var(--rule-strong); stroke-width: 1; }

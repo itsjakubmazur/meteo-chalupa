@@ -654,6 +654,25 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .frost-cell .muted { font-size: 13px; }
 .frost-free { grid-column: 2 / -1; font-size: 14px; color: #3E7F62; }
 
+/* ── Radar ────────────────────────────────────────────────────────────── */
+.radar { gap: var(--s3); }
+.radar-map { position: relative; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; background: #EEF1F2; touch-action: pan-y; }
+.radar-inner { position: absolute; left: 0; top: 0; width: 768px; height: 768px; transform-origin: 0 0; }
+.radar-tile { position: absolute; width: 256px; height: 256px; user-select: none; pointer-events: none; }
+.radar-tile.base { filter: grayscale(1) contrast(0.75) brightness(1.12); }
+.radar-tile.rain { transition: opacity 260ms linear; mix-blend-mode: multiply; }
+.radar-home {
+  position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: var(--ink); box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0,0,0,.15);
+}
+.radar-err { position: absolute; inset: auto 0 12px; text-align: center; color: var(--ink-2); }
+.radar-ctrl { display: grid; grid-template-columns: 44px 1fr auto; gap: var(--s3); align-items: center; }
+.radar-play { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--paper-2); display: grid; place-items: center; cursor: pointer; }
+.radar-play svg { fill: var(--ink); }
+.radar-play:active { transform: scale(0.94); }
+.radar-ctrl input[type=range] { width: 100%; accent-color: var(--ink-2); }
+.radar-time { font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
+
 /* ── Výběr času v Dni ────────────────────────────────────────────────────── */
 .time-pick {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);

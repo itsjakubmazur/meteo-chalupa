@@ -4,6 +4,7 @@ import { AlertsCard } from "../components/alerts";
 import { Barometer, Hygrometer, RainGauge, WindRose } from "../components/gauges";
 import { Sky } from "../components/sky";
 import { SunMoon } from "../components/sunmoon";
+import { Radar } from "../components/radar";
 import { DayList, HourStrip, summary } from "../components/forecast";
 import { anchored, fetchForecast } from "../lib/forecast";
 import { ChartSkeleton, Notice, Stripes } from "../components/ui";
@@ -156,6 +157,7 @@ export default function Now() {
       )}
       {fcQ.error && !fcQ.data && <Notice>Předpověď se teď nepodařilo načíst</Notice>}
 
+      <Radar />
       <SunMoon now={now} />
 
       {(pastDaysQ.data?.length ?? 0) > 0 && (

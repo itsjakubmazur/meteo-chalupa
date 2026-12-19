@@ -111,12 +111,16 @@ function useCollapsed(path: string): [boolean, (v: boolean) => void] {
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const y = window.scrollY, d = y - lastY; lastY = y;
         if (window.innerWidth >= 900) return setCollapsed(false);
+        // pružný odraz na konci (a začátku) stránky na iPhonu: scrollY přejede za okraj
+        // a vrací se zpět, což by vypadalo jako pohyb nahoru. Pohyb v té zóně ignorujeme.
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const raw = window.scrollY;
+        if (raw < 0 || raw > max - 2) { lastY = Math.min(Math.max(raw, 0), max); acc = 0; return; }
+        const y = raw, d = y - lastY; lastY = y;
         // malé záškuby prstem neřešíme: rozhoduje součet pohybu jedním směrem
         acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
-        const atBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 4;
-        if (y < 60 || acc < -24 || atBottom) setCollapsed(false);
+        if (y < 60 || acc < -48) setCollapsed(false);
         else if (acc > 24) setCollapsed(true);
       });
     };

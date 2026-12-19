@@ -1,0 +1,232 @@
+import { ChevronLeft, ChevronRight } from "../components/icons";
+import { useSearchParams } from "react-router-dom";
+import { LineChart, MonthBand, TempCurve, YearChart } from "../components/charts";
+import { Ledger, Notice, Row, Segmented, Stripes } from "../components/ui";
+import { api, type Daily, type Obs } from "../lib/data";
+import { compareTemp, mean, monthly } from "../lib/derive";
+import {
+  MONTHS, addDays, clock, dayLong, dayShort, dayStart, dayWithWeekday, daysInMonth, monthIn, num, pragueDay, temp,
+} from "../lib/format";
+import { useQuery } from "../lib/hooks";
+
+type View = "den" | "mesic" | "rok";
+
+export default function History() {
+  const [params, setParams] = useSearchParams();
+  const today = pragueDay();
+  const view = (params.get("v") as View) || "mesic";
+  const d = params.get("d") || today;
+  const showCompare = params.get("c") === "1";
+  const set = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) v === null ? next.delete(k) : next.set(k, v);
+    setParams(next, { replace: true });
+  };
+
+  const stationQ = useQuery("station", () => api.station());
+  const first = stationQ.data?.first_obs_date ?? null;
+
+  const [y, m] = d.split("-").map(Number);
+  const step = (dir: 1 | -1) => {
+    let nd: string;
+    if (view === "den") nd = addDays(d, dir);
+    else if (view === "mesic") {
+      const mm = m + dir;
+      const ny = mm < 1 ? y - 1 : mm > 12 ? y + 1 : y;
+      const nm = ((mm + 11) % 12) + 1;
+      nd = `${ny}-${String(nm).padStart(2, "0")}-01`;
+    } else nd = `${y + dir}-01-01`;
+    set({ d: nd > today ? today : nd });
+  };
+  const canNext = view === "den" ? d < today : view === "mesic" ? d.slice(0, 7) < today.slice(0, 7) : y < Number(today.slice(0, 4));
+  const canPrev = !first || (view === "den" ? d > first : view === "mesic" ? d.slice(0, 7) > first.slice(0, 7) : y > Number(first.slice(0, 4)));
+
+  const title = view === "den" ? dayWithWeekday(d) : view === "mesic" ? `${MONTHS[m - 1]} ${y}` : String(y);
+
+  return (
+    <main className="screen history">
+      <header className="screen-head">
+        <h1>Historie</h1>
+      </header>
+      <Segmented<View> label="Období" value={view} onChange={(v) => set({ v })}
+        options={[{ value: "den", label: "Den" }, { value: "mesic", label: "Měsíc" }, { value: "rok", label: "Rok" }]} />
+
+      <div className="pager">
+        <button type="button" className="icon-btn" onClick={() => step(-1)} disabled={!canPrev} aria-label="Předchozí">
+          <ChevronLeft size={22} strokeWidth={1.5} />
+        </button>
+        <h2 className="pager-title">{title}</h2>
+        <button type="button" className="icon-btn" onClick={() => step(1)} disabled={!canNext} aria-label="Další">
+          <ChevronRight size={22} strokeWidth={1.5} />
+        </button>
+      </div>
+
+      <label className="toggle">
+        <input type="checkbox" checked={showCompare} onChange={(e) => set({ c: e.target.checked ? "1" : null })} />
+        <span className="track" aria-hidden><span className="thumb" /></span>
+        <span>Ukázat loňský rok</span>
+      </label>
+
+      {view === "den" && <DayView day={d} first={first} compare={showCompare} />}
+      {view === "mesic" && <MonthView y={y} m={m} first={first} compare={showCompare} onPick={(day) => set({ v: "den", d: day })} />}
+      {view === "rok" && <YearView y={y} first={first} compare={showCompare} onPick={(mm) => set({ v: "mesic", d: `${y}-${String(mm).padStart(2, "0")}-01` })} />}
+
+    </main>
+  );
+}
+
+function NotMeasured({ first, periodEnd }: { first: string | null; periodEnd: string }) {
+  if (first && periodEnd < first) {
+    return <Notice>Loni v tuhle dobu stanice ještě neměřila. Data jsou od {dayLong(first)}</Notice>;
+  }
+  return <Notice>Za loňské období chybí data</Notice>;
+}
+
+// ── Den ──────────────────────────────────────────────────────────────────────
+function DayView({ day, first, compare }: { day: string; first: string | null; compare: boolean }) {
+  const from = dayStart(day), to = dayStart(addDays(day, 1));
+  const obsQ = useQuery(`day:${day}`, () => api.obs(new Date(from).toISOString(), new Date(to).toISOString()), [day]);
+  const lastYear = `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
+  const lyFrom = dayStart(lastYear), lyTo = dayStart(addDays(lastYear, 1));
+  const lyQ = useQuery(`day:${lastYear}`, () => (compare ? api.obs(new Date(lyFrom).toISOString(), new Date(lyTo).toISOString()) : Promise.resolve([] as Obs[])), [lastYear, compare]);
+  const dailyQ = useQuery(`dd:${lastYear}:${day}`, () => api.daily(lastYear, day), [day]);
+
+  const obs = obsQ.data ?? [];
+  const shift = from - lyFrom;
+  const ly = compare ? (lyQ.data ?? []).map((o) => ({ ...o, obs_time: new Date(Date.parse(o.obs_time) + shift).toISOString() })) : undefined;
+  const dd = dailyQ.data?.find((x) => x.day === day);
+  const lyd = dailyQ.data?.find((x) => x.day === lastYear);
+  const cmpText = compareTemp(dd?.temp_avg != null && lyd?.temp_avg != null ? dd.temp_avg - lyd.temp_avg : null,
+    `loni ${dayLong(lastYear, false)}`, (n) => temp(n));
+
+  if (!obs.length) {
+    return <p className="chart-empty muted">{obsQ.loading ? "Načítám" : first && day < first ? `Stanice měří od ${dayLong(first)}` : "Pro tento den nejsou data"}</p>;
+  }
+  return (
+    <>
+      <section className="block chart-card">
+        <h3 className="chart-title">Teplota a srážky</h3>
+        <TempCurve obs={obs} from={from} to={to} compare={ly} height={240} label={`Teplota ${dayLong(day)}`} />
+      </section>
+      {compare && ly && !ly.length && !lyQ.loading && <NotMeasured first={first} periodEnd={lastYear} />}
+      <section className="block chart-card">
+        <h3 className="chart-title">Vlhkost</h3>
+        <LineChart obs={obs} from={from} to={to} field="humidity" unit="%" label="Vlhkost" compare={ly} />
+        <h3 className="chart-title">Tlak</h3>
+        <LineChart obs={obs} from={from} to={to} field="pressure_hpa" unit="hPa" label="Tlak" compare={ly} />
+        <h3 className="chart-title">Vítr a nárazy</h3>
+        <LineChart obs={obs} from={from} to={to} field="wind_speed_kmh" unit="km/h" label="Vítr, tečky jsou nárazy" gust />
+      </section>
+      {dd && (
+        <Ledger>
+          <Row label="Nejtepleji" value={temp(dd.temp_max)} sub={dd.temp_max_at ? `v ${clock(dd.temp_max_at)}` : undefined} />
+          <Row label="Nejchladněji" value={temp(dd.temp_min)} sub={dd.temp_min_at ? `v ${clock(dd.temp_min_at)}` : undefined} />
+          <Row label="Průměr" value={temp(dd.temp_avg)} />
+          <Row label="Srážky" value={`${num(dd.precip_mm ?? 0)} mm`} />
+          <Row label="Nejsilnější náraz" value={`${num(dd.gust_max, 0)} km/h`} />
+        </Ledger>
+      )}
+      {cmpText && <p className="compare-note">Průměrně {cmpText}</p>}
+    </>
+  );
+}
+
+// ── Měsíc ────────────────────────────────────────────────────────────────────
+function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; first: string | null; compare: boolean; onPick: (d: string) => void }) {
+  const mm = String(m).padStart(2, "0");
+  const yearQ = useQuery(`year:${y}`, () => api.daily(`${y}-01-01`, `${y}-12-31`), [y]);
+  const lyQ = useQuery(`month:${y - 1}-${mm}`, () => api.daily(`${y - 1}-${mm}-01`, `${y - 1}-${mm}-${daysInMonth(y - 1, m)}`), [y, m]);
+  const from = `${y}-${mm}-01`, to = `${y}-${mm}-${String(daysInMonth(y, m)).padStart(2, "0")}`;
+  const days: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  const month = (yearQ.data ?? []).filter((d) => d.day >= from && d.day <= to);
+  const ly = lyQ.data ?? [];
+
+  const hottest = pick(month, (d) => d.temp_max, 1);
+  const coldest = pick(month, (d) => d.temp_min, -1);
+  const rain = month.reduce((a, d) => a + (d.precip_mm ?? 0), 0);
+  const summer = month.filter((d) => (d.temp_max ?? -99) >= 25).length;
+  const frost = month.filter((d) => (d.temp_min ?? 99) < 0).length;
+  const diff = month.length && ly.length ? (mean(month.map((d) => d.temp_avg)) ?? 0) - (mean(ly.map((d) => d.temp_avg)) ?? 0) : null;
+  const cmpText = compareTemp(diff, `loni ${monthIn(m)}`, (n) => temp(n));
+
+  return (
+    <>
+      <section className="block">
+        <Stripes from={`${y}-01-01`} to={`${y}-12-31`} daily={yearQ.data ?? []} height={24} highlight={[from, to]}
+          label={`Průměrné teploty roku ${y}`} onPick={onPick} />
+      </section>
+      {month.length ? (
+        <section className="block chart-card">
+          <h3 className="chart-title">Nejnižší a nejvyšší teplota dne, srážky</h3>
+          <MonthBand days={days} daily={month} compare={compare ? ly : undefined} onPick={onPick}
+            label={`Denní minima a maxima, ${MONTHS[m - 1]} ${y}`} />
+        </section>
+      ) : (
+        <p className="chart-empty muted">{yearQ.loading ? "Načítám" : first && to < first ? `Stanice měří od ${dayLong(first)}` : "Pro tento měsíc nejsou data"}</p>
+      )}
+      {compare && !ly.length && !lyQ.loading && <NotMeasured first={first} periodEnd={`${y - 1}-${mm}-28`} />}
+      {month.length > 0 && (
+        <Ledger>
+          {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayShort(hottest.day)} onClick={() => onPick(hottest.day)} />}
+          {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayShort(coldest.day)} onClick={() => onPick(coldest.day)} />}
+          <Row label="Srážky celkem" value={`${num(rain)} mm`} />
+          <Row label="Letní dny" value={String(summer)} sub="maximum aspoň 25 °C" />
+          <Row label="Mrazové dny" value={String(frost)} sub="minimum pod 0 °C" />
+        </Ledger>
+      )}
+      {month.length > 0 && cmpText && (
+        <p className="compare-note">Průměrně {cmpText}</p>
+      )}
+    </>
+  );
+}
+
+function pick(rows: Daily[], f: (d: Daily) => number | null, dir: 1 | -1): Daily | null {
+  let best: Daily | null = null;
+  for (const r of rows) {
+    const v = f(r);
+    if (v === null) continue;
+    if (!best || v * dir > (f(best) as number) * dir) best = r;
+  }
+  return best;
+}
+
+// ── Rok ──────────────────────────────────────────────────────────────────────
+function YearView({ y, first, compare, onPick }: { y: number; first: string | null; compare: boolean; onPick: (m: number) => void }) {
+  const yearQ = useQuery(`year:${y}`, () => api.daily(`${y}-01-01`, `${y}-12-31`), [y]);
+  const lyQ = useQuery(`year:${y - 1}`, () => (compare ? api.daily(`${y - 1}-01-01`, `${y - 1}-12-31`) : Promise.resolve([] as Daily[])), [y, compare]);
+  const rows = yearQ.data ?? [];
+  const months = monthly(rows);
+  const lyRows = lyQ.data ?? [];
+  const lyMonths = monthly(lyRows).filter((x) => x.days > 0);
+  const hottest = pick(rows, (d) => d.temp_max, 1);
+  const coldest = pick(rows, (d) => d.temp_min, -1);
+  const rain = rows.reduce((a, d) => a + (d.precip_mm ?? 0), 0);
+
+  return (
+    <>
+      <section className="block">
+        <Stripes from={`${y}-01-01`} to={`${y}-12-31`} daily={rows} height={36} label={`Průměrné teploty roku ${y}`} />
+      </section>
+      {rows.length ? (
+        <section className="block chart-card">
+          <h3 className="chart-title">Průměrné teploty a srážky po měsících</h3>
+          <YearChart months={months} compare={compare ? lyMonths : undefined} onPick={onPick}
+            label={`Měsíční průměry a úhrny srážek, rok ${y}`} />
+        </section>
+      ) : (
+        <p className="chart-empty muted">{yearQ.loading ? "Načítám" : "Pro tento rok nejsou data"}</p>
+      )}
+      {compare && !lyRows.length && !lyQ.loading && <NotMeasured first={first} periodEnd={`${y - 1}-12-31`} />}
+      {rows.length > 0 && (
+        <Ledger>
+          {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayLong(hottest.day)} />}
+          {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayLong(coldest.day)} />}
+          <Row label="Srážky celkem" value={`${num(rain, 0)} mm`} />
+          <Row label="Dní s měřením" value={String(rows.length)} sub={first && first.startsWith(String(y)) ? `od ${dayLong(first)}` : undefined} />
+        </Ledger>
+      )}
+    </>
+  );
+}

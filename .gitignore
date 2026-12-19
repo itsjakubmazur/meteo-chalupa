@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+probe-output/
+.DS_Store
+docs/screenshots/*-desktop-tmavy.png

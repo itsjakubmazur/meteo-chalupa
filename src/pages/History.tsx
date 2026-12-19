@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { LineChart, MonthBand, TempCurve, YearChart } from "../components/charts";
 import { Ledger, Notice, Row, Segmented, Stripes } from "../components/ui";
 import { api, type Daily, type Obs } from "../lib/data";
-import { compareTemp, mean, monthly } from "../lib/derive";
+import { compareTemp, mean, missingTempDays, monthly } from "../lib/derive";
 import {
   MONTHS, addDays, clock, dayLong, dayShort, dayStart, dayWithWeekday, daysInMonth, monthIn, num, pragueDay, temp,
 } from "../lib/format";
@@ -147,7 +147,9 @@ function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; fir
   const rain = month.reduce((a, d) => a + (d.precip_mm ?? 0), 0);
   const summer = month.filter((d) => (d.temp_max ?? -99) >= 25).length;
   const frost = month.filter((d) => (d.temp_min ?? 99) < 0).length;
-  const diff = month.length && ly.length ? (mean(month.map((d) => d.temp_avg)) ?? 0) - (mean(ly.map((d) => d.temp_avg)) ?? 0) : null;
+  const gap = missingTempDays(month);
+  const covered = (rows: Daily[]) => rows.length > 0 && missingTempDays(rows) <= rows.length * 0.2;
+  const diff = covered(month) && covered(ly) ? (mean(month.map((d) => d.temp_avg)) ?? 0) - (mean(ly.map((d) => d.temp_avg)) ?? 0) : null;
   const cmpText = compareTemp(diff, `loni ${monthIn(m)}`, (n) => temp(n));
 
   return (
@@ -174,6 +176,9 @@ function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; fir
           <Row label="Letní dny" value={String(summer)} sub="maximum aspoň 25 °C" />
           <Row label="Mrazové dny" value={String(frost)} sub="minimum pod 0 °C" />
         </Ledger>
+      )}
+      {gap > 0 && (
+        <p className="compare-note muted">Venkovní čidlo nevysílalo {gap === 1 ? "1 den" : gap < 5 ? `${gap} dny` : `${gap} dní`}, teplota a srážky za ně chybí</p>
       )}
       {month.length > 0 && cmpText && (
         <p className="compare-note">Průměrně {cmpText}</p>
@@ -224,7 +229,7 @@ function YearView({ y, first, compare, onPick }: { y: number; first: string | nu
           {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayLong(hottest.day)} />}
           {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayLong(coldest.day)} />}
           <Row label="Srážky celkem" value={`${num(rain, 0)} mm`} />
-          <Row label="Dní s měřením" value={String(rows.length)} sub={first && first.startsWith(String(y)) ? `od ${dayLong(first)}` : undefined} />
+          <Row label="Dní s měřením" value={String(rows.length - missingTempDays(rows))} sub={first && first.startsWith(String(y)) ? `od ${dayLong(first)}` : undefined} />
         </Ledger>
       )}
     </>

@@ -70,6 +70,8 @@ export type MonthAgg = {
   minAvg: number | null;
   precip: number;
   days: number;
+  /** dny s teplotou (venkovní čidlo vysílalo) */
+  tempDays: number;
 };
 
 export function monthly(daily: Daily[]): MonthAgg[] {
@@ -80,13 +82,17 @@ export function monthly(daily: Daily[]): MonthAgg[] {
       const v = rows.map(f).filter((x): x is number => x !== null);
       return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
     };
+    const tempDays = rows.filter((d) => d.temp_avg !== null).length;
+    // Měsíc, kde čidlo víc než půlku dní nevysílalo, by dal zavádějící průměr.
+    const ok = tempDays > 0 && tempDays >= rows.length / 2;
     out.push({
       month: m,
-      avg: mean((d) => d.temp_avg),
-      maxAvg: mean((d) => d.temp_max),
-      minAvg: mean((d) => d.temp_min),
+      avg: ok ? mean((d) => d.temp_avg) : null,
+      maxAvg: ok ? mean((d) => d.temp_max) : null,
+      minAvg: ok ? mean((d) => d.temp_min) : null,
       precip: rows.reduce((a, d) => a + (d.precip_mm ?? 0), 0),
       days: rows.length,
+      tempDays,
     });
   }
   return out;
@@ -102,4 +108,9 @@ export function compareTemp(diff: number | null, than: string, fmt: (n: number) 
   if (diff === null) return null;
   if (Math.abs(diff) < 0.05) return `stejně teplo jako ${than}`;
   return `o ${fmt(Math.abs(diff))} ${diff > 0 ? "tepleji" : "chladněji"} než ${than}`;
+}
+
+/** Kolik dní řady nemá teplotu (venkovní čidlo nevysílalo). */
+export function missingTempDays(rows: Daily[]): number {
+  return rows.filter((d) => d.temp_avg === null).length;
 }

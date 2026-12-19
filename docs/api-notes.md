@@ -43,3 +43,9 @@ Od 23. 5. 2025 do 18. 12. 2026 je to 575 dní, tedy 575 volání `history/all`. 
 - Prázdný den vrací HTTP 200 s prázdným polem, ne 204. Backfill zvládá obojí.
 - Přiškrcený klíč vrací **HTTP 401 „API key is throttled“**, ne 429. Backfill i sběr ho berou jako přiškrcení a zastaví se.
 - Denní limit se obnovuje kolem 00:00–01:00 UTC.
+
+## Ověřené extrémy
+
+- **27. 7. 2025, 142 mm:** skutečná bouřka, potvrzeno z chalupy. Hodnota zůstává.
+- **23.–24. 5. 2025 do 11:54:** tlak posunutý o ~29 hPa (nastavování konzole), vyřazen přes `meteo.stations.pressure_valid_from`.
+- **6. 10. – 6. 11. 2026:** venkovní čidlo nevysílalo, konzole posílala jen tlak. Takové dny nejsou „kompletní“ a appka je u teplot a srážek vynechává.

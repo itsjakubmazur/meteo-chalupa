@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "../components/icons";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { MonthCalendar } from "../components/calendar";
 import { LineChart, MonthBand, TempCurve, YearChart } from "../components/charts";
 import { ChartSkeleton, Ledger, Notice, Row, Segmented, Stripes } from "../components/ui";
 import { api, type Daily, type Obs } from "../lib/data";
@@ -216,6 +217,7 @@ function MonthView({ y, m, first, compare, onPick }: { y: number; m: number; fir
           ? <section className="block chart-card"><ChartSkeleton text="Načítám" /></section>
           : <p className="chart-empty muted">{first && to < first ? `Stanice měří od ${dayLong(first)}` : "Pro tento měsíc nejsou data"}</p>
       )}
+      {month.length > 0 && <MonthCalendar y={y} m={m} daily={month} today={pragueDay()} onPick={onPick} />}
       {compare && !ly.length && !lyQ.loading && <NotMeasured first={first} periodEnd={`${y - 1}-${mm}-28`} />}
       {month.length > 0 && (
         <Ledger>

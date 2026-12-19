@@ -548,6 +548,70 @@ a { color: var(--accent); text-underline-offset: 3px; }
 .td-rain { color: var(--rain); font-size: 15px; }
 .td-go { color: var(--ink-3); font-size: 20px; }
 
+/* ── Kalendář měsíce ──────────────────────────────────────────────────── */
+.calendar { padding: var(--s4) var(--s3); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 13px; color: var(--ink-3); padding-bottom: var(--s1); }
+.cal-day {
+  position: relative; aspect-ratio: 1 / 1.08; border: 0; border-radius: 10px; padding: 4px 0 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  background: var(--paper-2); color: var(--ink); cursor: pointer;
+  animation: cal-in 380ms var(--ease) both;
+  transition: transform 140ms var(--ease);
+}
+.cal-day:active:not(:disabled) { transform: scale(0.92); }
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.cal-day.future, .cal-day.missing { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--rule); cursor: default; }
+.cal-n { font-size: 12px; color: var(--ink-2); line-height: 1.1; }
+.cal-t { font-size: 16px; font-weight: 500; line-height: 1.2; }
+.cal-r { font-size: 11px; color: var(--rain); display: inline-flex; align-items: center; gap: 2px; line-height: 1; }
+.cal-r .drop { width: 6px; height: 6px; background: var(--rain); border-radius: 50% 0 50% 50%; transform: rotate(-45deg); display: inline-block; }
+@keyframes cal-in { from { opacity: 0; transform: scale(0.85); } }
+
+/* ── Časová osa rekordů ───────────────────────────────────────────────── */
+.timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 11px; top: 12px; bottom: 12px; width: 2px; background: var(--rule-strong); border-radius: 1px; }
+.tl-item { animation: rise 460ms var(--ease) both; }
+.tl-item button {
+  position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: var(--s3);
+  width: 100%; padding: var(--s3) var(--s2) var(--s3) 40px; border: 0; background: none; text-align: left; cursor: pointer;
+  border-radius: 12px; transition: background-color 160ms var(--ease);
+}
+.tl-item button:active { background: var(--paper-2); }
+.tl-dot { position: absolute; left: 4px; top: 18px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-3); box-shadow: 0 0 0 4px var(--sky); }
+.tl-item.hot .tl-dot, .tl-item.summer .tl-dot { background: #DC6B2F; }
+.tl-item.cold .tl-dot, .tl-item.frost .tl-dot { background: #3B5B9A; }
+.tl-item.spring .tl-dot { background: #7DB39A; }
+.tl-item.rain .tl-dot { background: var(--rain); }
+.tl-item.dry .tl-dot { background: #C9A86A; }
+.tl-item.wind .tl-dot, .tl-item.pressure .tl-dot { background: var(--ink-2); }
+.tl-date { grid-column: 1 / -1; font-size: 14px; color: var(--ink-3); }
+.tl-title { font-size: 17px; }
+.tl-value { font-size: 19px; font-weight: 500; text-align: right; grid-row: 2 / span 2; grid-column: 2; align-self: center; }
+.tl-note { font-size: 14px; color: var(--ink-2); }
+
+/* ── Topná sezóna ─────────────────────────────────────────────────────── */
+.heating { gap: var(--s3); }
+.heat-figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.heat-figures > div { display: flex; flex-direction: column; }
+.hb.gappy .hb-cur { opacity: 0.45; }
+.heat-big { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; }
+.heat-cmp { font-size: 16px; }
+.heat-cmp.colder { color: #3B5B9A; }
+.heat-cmp.warmer { color: #B0602E; }
+.heat-bars { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; height: 120px; align-items: end; margin-top: var(--s2); }
+.hb { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 4px; }
+.hb-pair { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.hb-prev, .hb-cur { width: 42%; border-radius: 4px 4px 1px 1px; transform-origin: bottom; animation: grow-up 700ms var(--ease) both; min-height: 1px; }
+.hb-prev { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.hb-cur { background: linear-gradient(180deg, #3B5B9A, #6A9CCB); }
+.hb.now .hb-label { color: var(--ink); font-weight: 500; }
+.hb-label { font-size: 12px; color: var(--ink-3); }
+@keyframes grow-up { from { transform: scaleY(0); } }
+.heat-legend { display: flex; align-items: center; gap: var(--s2); font-size: 14px; }
+.lg { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.lg.cur { background: #4E79B0; } .lg.prev { background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--rule-strong); margin-left: var(--s2); }
+
 /* ── Výběr času v Dni ────────────────────────────────────────────────────── */
 .time-pick {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2);

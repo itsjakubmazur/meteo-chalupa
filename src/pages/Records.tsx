@@ -4,6 +4,8 @@ import { Ledger, Row, Stripes } from "../components/ui";
 import { api, type ClimateRow, type RecordKind, type RecordRow } from "../lib/data";
 import { MONTHS, dayLong, num, pragueDay } from "../lib/format";
 import { useQuery } from "../lib/hooks";
+import { HeatingCard } from "../components/heating";
+import { moments } from "../lib/insights";
 
 const LABELS: Record<RecordKind, string> = {
   temp_max: "Nejtepleji",
@@ -51,17 +53,26 @@ export default function Records() {
         {first && <p className="muted">Od {dayLong(first)}</p>}
       </header>
 
+      <HeatingCard daily={dailyQ.data ?? []} today={today} />
+
       <section className="block">
-        <h2 className="section-title">Za celou dobu měření</h2>
-        {allQ.data?.length ? (
-          <Ledger>
-            {list(allQ.data).map((r) => (
-              <Row key={r.kind} label={LABELS[r.kind]} value={fmt(r)} sub={<span className="date-link">{dayLong(r.day)}</span>}
-                onClick={() => openDay(r.day)} />
+        <h2 className="section-title">Okamžiky stanice</h2>
+        {allQ.data?.length && dailyQ.data ? (
+          <ol className="timeline">
+            {moments(dailyQ.data, allQ.data).map((mo, i) => (
+              <li key={`${mo.kind}${mo.day}`} className={`tl-item ${mo.kind}`} style={{ animationDelay: `${i * 50}ms` }}>
+                <button type="button" onClick={() => openDay(mo.day)}>
+                  <span className="tl-dot" aria-hidden />
+                  <span className="tl-date">{dayLong(mo.day)}</span>
+                  <span className="tl-title">{mo.title}</span>
+                  <span className="tl-value">{mo.value}</span>
+                  {mo.note && <span className="tl-note">{mo.note}</span>}
+                </button>
+              </li>
             ))}
-          </Ledger>
+          </ol>
         ) : (
-          <p className="muted">{allQ.loading ? "Načítám" : "Rekordy se ukážou, až budou první celé dny"}</p>
+          <p className="muted">{allQ.loading || dailyQ.loading ? "Načítám" : "Rekordy se ukážou, až budou první celé dny"}</p>
         )}
       </section>
 

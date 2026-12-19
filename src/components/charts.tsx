@@ -7,6 +7,7 @@
 import { useId } from "react";
 import type { Daily, Obs } from "../lib/data";
 import { hourlyPrecip } from "../lib/derive";
+import type { HourFc } from "../lib/forecast";
 import { MONTHS, addDays, clock, dayShort, hourOf, num, pragueDay, temp } from "../lib/format";
 import { useWidth } from "../lib/hooks";
 import { gradientStops, tempColor } from "../lib/tempScale";
@@ -127,7 +128,11 @@ function ticksFor(min: number, max: number, minRange = 0) {
 /** "14:35", "včera 23:10" nebo "3. 7. 14:35"; den grafu (ref) se nevypisuje */
 function when(t: number, ref: number): string {
   const day = pragueDay(t), base = pragueDay(ref);
-  const prefix = day === base ? "" : day === addDays(base, -1) ? (base === pragueDay() ? "včera " : `${dayShort(day)} `) : `${dayShort(day)} `;
+  const isToday = base === pragueDay();
+  const prefix = day === base ? ""
+    : isToday && day === addDays(base, -1) ? "včera "
+    : isToday && day === addDays(base, 1) ? "zítra "
+    : `${dayShort(day)} `;
   return prefix + clock(t);
 }
 
@@ -154,7 +159,7 @@ function timeScrub(times: number[], from: number, to: number, maxGap = 45 * 6000
 
 // ── Křivka teploty + srážky (Teď a Den) ──────────────────────────────────────
 export function TempCurve({
-  obs, from, to, height = 250, compare, label, title, cursor, live,
+  obs, from, to, height = 250, compare, label, title, cursor, live, forecast, refTime,
 }: {
   obs: Obs[];
   from: number;
@@ -167,6 +172,10 @@ export function TempCurve({
   cursor?: Cursor;
   /** tečka na konci čáry = poslední měření */
   live?: boolean;
+  /** předpověď navázaná na stanici, kreslí se čárkovaně za posledním měřením */
+  forecast?: HourFc[];
+  /** vůči kterému dni psát „včera / zítra“ (výchozí: den grafu) */
+  refTime?: number;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const id = useId().replace(/:/g, "");
@@ -175,12 +184,17 @@ export function TempCurve({
   const cseries = (compare ?? []).filter((o) => o.temp_c !== null);
   const ctimes = cseries.map(timeOf);
   const rain = hourlyPrecip(obs);
-  const rainMax = Math.max(2, ...rain.map((r) => r.mm));
-  const hasRain = rain.some((r) => r.mm > 0.05);
+  const lastT = times.length ? times[times.length - 1] : -Infinity;
+  const fc = (forecast ?? []).filter((h) => h.t > lastT + 10 * 60000 && h.t <= to);
+  const ftimes = fc.map((h) => h.t);
+  const fRain = fc.filter((h) => h.precip > 0.05);
+  const rainMax = Math.max(2, ...rain.map((r) => r.mm), ...fRain.map((h) => h.precip));
+  const hasRain = rain.some((r) => r.mm > 0.05) || fRain.length > 0;
+  const refT = refTime ?? to - 1;
 
   const RAIN_H = 44;
   const top = 18, bottom = height - RAIN_H - 28;
-  const all = [...series, ...cseries].map((o) => o.temp_c!);
+  const all = [...series, ...cseries].map((o) => o.temp_c!).concat(fc.map((h) => h.temp));
   const { ticks, lo, hi } = all.length ? ticksFor(Math.min(...all), Math.max(...all), 6) : { ticks: [0, 5], lo: 0, hi: 5 };
   const x = scaleLin(from, to, PAD_L, Math.max(PAD_L + 1, width - PAD_R));
   const y = scaleLin(lo, hi, bottom, top);
@@ -189,6 +203,7 @@ export function TempCurve({
   const line = lineOf(runs);
   const area = areaOf(runs, bottom);
   const lastPt = runs.at(-1)?.at(-1);
+  const fcLine = lastPt && fc.length ? lineOf([[lastPt, ...fc.map((h) => ({ x: x(h.t), y: y(h.temp) }))]]) : "";
   const cmp = cseries.length
     ? lineOf(runsOf(withGaps(cseries, timeOf, 90 * 60000).map((o) => (o ? { x: x(timeOf(o)), y: y(o.temp_c!) } : null))))
     : "";
@@ -201,10 +216,13 @@ export function TempCurve({
   });
   const showExtremes = iMin >= 0 && series[iMax].temp_c! - series[iMin].temp_c! >= 1;
 
-  const { toValue, step } = timeScrub(times, from, to);
+  const allTimes = [...times, ...ftimes];
+  const { toValue, step } = timeScrub(allTimes, from, to, 70 * 60000);
   const sc = useScrub({ toValue, step, cursor });
-  const ai = sc.value !== null && times.length ? nearest(times, sc.value) : -1;
-  const act = ai >= 0 && Math.abs(times[ai] - sc.value!) < 45 * 60000 ? series[ai] : null;
+  const ai = sc.value !== null && allTimes.length ? nearest(allTimes, sc.value) : -1;
+  const near = ai >= 0 && Math.abs(allTimes[ai] - sc.value!) < 70 * 60000;
+  const act = near && ai < times.length ? series[ai] : null;
+  const fAct = near && ai >= times.length ? fc[ai - times.length] : null;
   const ci = act && ctimes.length ? nearest(ctimes, timeOf(act)) : -1;
   const cAct = ci >= 0 && Math.abs(ctimes[ci] - timeOf(act!)) < 45 * 60000 ? cseries[ci] : null;
   const actHour = act ? Math.floor(timeOf(act) / HOUR) * HOUR : null;
@@ -221,11 +239,16 @@ export function TempCurve({
 
   return (
     <>
-      <ChartHead title={title} read={act && {
-        when: when(timeOf(act), to - 1),
+      <ChartHead title={title} read={act ? {
+        when: when(timeOf(act), refT),
         main: temp(act.temp_c),
         subs: [cAct && `loni ${temp(cAct.temp_c)}`, actRain > 0.05 && <span className="rain">{num(actRain)} mm za hodinu</span>],
-      }} />
+      } : fAct ? {
+        when: when(fAct.t, refT),
+        main: temp(fAct.temp, 0),
+        subs: ["předpověď", fAct.precip >= 0.1 ? <span className="rain">{num(fAct.precip)} mm</span>
+          : fAct.prob !== null && fAct.prob >= 20 ? `srážky ${fAct.prob} %` : "bez srážek"],
+      } : null} />
       <div ref={ref} className="chart" role="img" aria-label={label}>
         {width > 0 && (
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} {...sc.bind} className="scrubbable">
@@ -237,13 +260,21 @@ export function TempCurve({
             {cmp && <path d={cmp} className="compare-line fade-late" />}
             <path d={line} fill="none" stroke={`url(#g${id})`} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
               pathLength={1} className="draw" />
-            {showExtremes && !act && (
+            {fcLine && <path d={fcLine} fill="none" stroke={`url(#g${id})`} strokeWidth={2.5} strokeLinecap="round"
+              className="forecast-line fade-late" />}
+            {fcLine && lastPt && (
+              <g className="now-mark fade-late">
+                <line x1={lastPt.x} x2={lastPt.x} y1={top - 6} y2={rainBottom} />
+                <text x={lastPt.x + 6} y={top - 2}>předpověď</text>
+              </g>
+            )}
+            {showExtremes && !act && !fAct && (
               <g className="extremes fade-late">
                 <text x={clampX(x(times[iMax]), width)} y={y(series[iMax].temp_c!) - 9} textAnchor="middle">{num(series[iMax].temp_c)}°</text>
                 <text x={clampX(x(times[iMin]), width)} y={y(series[iMin].temp_c!) + 19} textAnchor="middle">{num(series[iMin].temp_c)}°</text>
               </g>
             )}
-            {live && lastPt && !act && (
+            {live && lastPt && !act && !fAct && (
               <circle cx={lastPt.x} cy={lastPt.y} r={4.5} fill="var(--paper)" stroke={`url(#g${id})`} strokeWidth={3} className="pop" />
             )}
             <line x1={PAD_L} x2={width - PAD_R} y1={rainBottom} y2={rainBottom} className="baseline" />
@@ -252,6 +283,12 @@ export function TempCurve({
                 style={{ animationDelay: `${200 + i * 15}ms` }}
                 x={x(r.t + HOUR / 2) - barW / 2} width={barW}
                 y={rainBottom - (r.mm / rainMax) * (rainBottom - rainTop)} height={(r.mm / rainMax) * (rainBottom - rainTop)} rx={1.5} />
+            ))}
+            {fRain.map((h, i) => (
+              <rect key={`f${h.t}`} className={`rain-bar forecast grow${fAct && fAct.t !== h.t ? " dim" : ""}`}
+                style={{ animationDelay: `${500 + i * 15}ms` }}
+                x={x(h.t + HOUR / 2) - barW / 2} width={barW}
+                y={rainBottom - (h.precip / rainMax) * (rainBottom - rainTop)} height={(h.precip / rainMax) * (rainBottom - rainTop)} rx={1.5} />
             ))}
             <text x={PAD_L - 8} y={rainTop + 6} textAnchor="end" className="axis-text">mm</text>
             {!hasRain && (
@@ -265,6 +302,12 @@ export function TempCurve({
                 <line x1={x(timeOf(act))} x2={x(timeOf(act))} y1={top - 8} y2={rainBottom} />
                 {cAct && <circle cx={x(timeOf(act))} cy={y(cAct.temp_c!)} r={3.5} className="cursor-compare" />}
                 <circle cx={x(timeOf(act))} cy={y(act.temp_c!)} r={6} fill="var(--paper)" stroke={tempColor(act.temp_c)} strokeWidth={3} />
+              </g>
+            )}
+            {fAct && (
+              <g className="cursor" pointerEvents="none">
+                <line x1={x(fAct.t)} x2={x(fAct.t)} y1={top - 8} y2={rainBottom} />
+                <circle cx={x(fAct.t)} cy={y(fAct.temp)} r={6} fill="var(--paper)" stroke={tempColor(fAct.temp)} strokeWidth={3} strokeDasharray="3 2.5" />
               </g>
             )}
           </svg>

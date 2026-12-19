@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { CalendarDays, Gauge, Trophy } from "./icons";
 import type { Daily } from "../lib/data";
 import { addDays, dayLong, num, temp } from "../lib/format";
@@ -101,18 +101,21 @@ export function Row({ label, value, sub, onClick }: { label: ReactNode; value: R
   );
 }
 
-// ── Spodní lišta ────────────────────────────────────────────────────────────
+// ── Spodní lišta: plovoucí skleněná bublina, aktivní záložka má vlastní kapku ─
 export function TabBar() {
+  const loc = useLocation();
   const tabs = [
     { to: "/", label: "Teď", icon: Gauge },
     { to: "/historie", label: "Historie", icon: CalendarDays },
     { to: "/rekordy", label: "Rekordy", icon: Trophy },
   ];
+  const idx = tabs.findIndex((t) => (t.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(t.to)));
   return (
-    <nav className="tabbar" aria-label="Hlavní navigace">
+    <nav className={idx < 0 ? "tabbar none" : "tabbar"} aria-label="Hlavní navigace"
+      style={{ ["--i" as string]: Math.max(0, idx) }}>
       {tabs.map(({ to, label, icon: Icon }) => (
         <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "tab active" : "tab")}>
-          <Icon size={18} strokeWidth={1.5} />
+          <Icon size={20} strokeWidth={1.6} />
           <span>{label}</span>
         </NavLink>
       ))}

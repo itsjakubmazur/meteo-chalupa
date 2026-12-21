@@ -1,7 +1,7 @@
-// Karta „Upozornění do telefonu“: zapnutí push zpráv o mrazu, silném dešti a čidle.
+// Karta „Upozornění do telefonu“: zapnutí push zpráv a vypínače jednotlivých druhů.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { type PushState, pushState, sendTest, subscribe, unsubscribe } from "../lib/push";
+import { KINDS, type PushState, getKinds, pushState, sendTest, setKinds, subscribe, unsubscribe } from "../lib/push";
 import { Bell } from "./icons";
 
 export function AlertsCard() {
@@ -9,7 +9,9 @@ export function AlertsCard() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [tested, setTested] = useState(false);
+  const [kinds, setKindsState] = useState<string[] | null>(null);
   useEffect(() => { pushState().then(setState).catch(() => setState("unsupported")); }, []);
+  useEffect(() => { if (state === "on") getKinds().then(setKindsState).catch(() => setKindsState(null)); }, [state]);
   if (state === null || state === "unsupported") return null;
 
   const run = async (fn: () => Promise<PushState>) => {
@@ -39,7 +41,26 @@ export function AlertsCard() {
       {err && <p className="alerts-hint">{err}</p>}
       <details className="alerts-more">
         <summary>{state === "on" ? "Co hlásí a nastavení" : "Co upozornění hlásí"}</summary>
-        <p>Když bude v noci poprvé mrznout, silně pršet nebo čidlu dojdou baterie. A v neděli večer krátké shrnutí týdne</p>
+        {state !== "on" && <p>Ranní přehled počasí, varování před mrazem, silným deštěm, sněhem, náledím a větrem, tipy na zahradu, nové rekordy a shrnutí týdne a měsíce. Každé se dá vypnout zvlášť</p>}
+        {state === "on" && kinds && (
+          <ul className="alerts-kinds">
+            {KINDS.map((k) => (
+              <li key={k.id}>
+                <label className="toggle">
+                  <span className="alerts-kind-text"><span>{k.label}</span><small>{k.hint}</small></span>
+                  <input type="checkbox" checked={kinds.includes(k.id)}
+                    onChange={async (e) => {
+                      const prev = kinds;
+                      const next = e.target.checked ? [...kinds, k.id] : kinds.filter((x) => x !== k.id);
+                      setKindsState(next); setErr(null);
+                      try { await setKinds(next); } catch (x) { setKindsState(prev); setErr((x as Error).message); }
+                    }} />
+                  <span className="track" aria-hidden><span className="thumb" /></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
         {state === "needs-install" && <p><Link to="/napoveda">Jak si dát ikonu na plochu</Link></p>}
         {state === "denied" && <p>Povolit se dají v nastavení prohlížeče u téhle stránky</p>}
         {state === "on" && (

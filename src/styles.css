@@ -1046,3 +1046,10 @@ a { color: var(--accent); text-underline-offset: 3px; }
   .history .swap > .side-chart { grid-column: 2; grid-row: span 2; }
   .history .swap > .calendar, .history .swap > .stripes-card, .history .swap > .ledger { grid-column: 1; }
 }
+
+/* vypínače druhů upozornění */
+.alerts-kinds { list-style: none; margin-top: var(--s2); }
+.alerts-kinds li + li { border-top: 1px solid var(--rule); }
+.alerts-kinds .toggle { justify-content: space-between; min-height: 56px; }
+.alerts-kind-text { display: flex; flex-direction: column; font-size: 16px; line-height: 1.3; }
+.alerts-kind-text small { font-size: 14px; color: var(--ink-3); }

@@ -63,3 +63,36 @@ export async function sendTest(): Promise<void> {
     body: JSON.stringify({ task: "test", endpoint: sub.endpoint }),
   });
 }
+
+export const KINDS = [
+  { id: "morning", label: "Ranní přehled", hint: "každý den v 7 h" },
+  { id: "frost", label: "Noční mráz", hint: "první mráz po teplejších dnech" },
+  { id: "rain", label: "Silný déšť", hint: "od 5 mm za hodinu" },
+  { id: "snow", label: "Sníh a náledí", hint: "od 5 cm sněhu, ledovka" },
+  { id: "wind", label: "Silný vítr", hint: "nárazy od 60 km/h" },
+  { id: "garden", label: "Tip na zahradu", hint: "večer v 19 h, jen když je co dělat" },
+  { id: "record", label: "Nový rekord stanice", hint: "ráno po rekordním dni" },
+  { id: "weekly", label: "Shrnutí týdne", hint: "v neděli v 18 h" },
+  { id: "monthly", label: "Shrnutí měsíce", hint: "1. den v měsíci v 9 h" },
+  { id: "sensor", label: "Čidlo neposílá", hint: "nejspíš baterie" },
+] as const;
+
+async function endpoint(): Promise<string | null> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  return sub?.endpoint ?? null;
+}
+
+export async function getKinds(): Promise<string[] | null> {
+  const ep = await endpoint();
+  if (!ep || !sb) return null;
+  const { data, error } = await sb.rpc("meteo_push_kinds", { p_endpoint: ep });
+  return error ? null : ((data as string[] | null) ?? null);
+}
+
+export async function setKinds(kinds: string[]): Promise<void> {
+  const ep = await endpoint();
+  if (!ep || !sb) return;
+  const { error } = await sb.rpc("meteo_push_set_kinds", { p_endpoint: ep, p_kinds: kinds });
+  if (error) throw new Error("Nastavení se nepodařilo uložit");
+}

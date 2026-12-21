@@ -1,9 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1F5A85"/>
-  <g stroke="#F4F6F8" stroke-width="4.5" stroke-linecap="round">
-    <path d="M17 18 L47 14"/>
-    <path d="M17 28 L47 24"/>
-    <path d="M17 38 L47 34"/>
-    <path d="M17 48 L47 44"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><clipPath id="r"><rect width="1024" height="1024" rx="224"/></clipPath><g clip-path="url(#r)">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7FB4E6"/>
+      <stop offset="0.62" stop-color="#CFE2F3"/>
+      <stop offset="1" stop-color="#FBE3C6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF3D6" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFE7B8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9FB6CC"/><stop offset="1" stop-color="#B9CADB"/>
+    </linearGradient>
+    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E9A83"/><stop offset="1" stop-color="#557F6A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <rect y="760" width="1024" height="264" fill="#557F6A"/>
+  <g transform="translate(512 512) scale(1) translate(-512 -512)">
+    <circle cx="700" cy="300" r="290" fill="url(#glow)"/>
+    <circle cx="700" cy="300" r="150" fill="#F6C453"/>
+    <path d="M520 400c0-44 36-80 80-80 30 0 56 16 70 40 8-3 17-5 26-5 40 0 72 32 72 72v4H520z" fill="#FFFFFF" opacity="0.97" transform="translate(470 330) scale(1.5) translate(-600 -360)"/>
+    <path d="M-20 700 L180 560 L300 630 L470 500 L640 640 L760 570 L1044 720 V1044 H-20Z" fill="url(#far)"/>
+    <path d="M-20 820 C200 730 380 760 520 790 C700 830 860 760 1044 800 V1044 H-20Z" fill="url(#near)"/>
+    <g transform="translate(400 900) scale(1.32) translate(-414 -862)">
+    <g fill="#1F3A52">
+      <path d="M262 862 V640 L414 512 L566 640 V862 Z"/>
+      <rect x="474" y="520" width="46" height="96" rx="6"/>
+    </g>
+    <path d="M232 660 L414 506 L596 660" fill="none" stroke="#1F3A52" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="366" y="672" width="96" height="84" rx="10" fill="#F6C453"/>
+    <path d="M414 672 V756 M366 714 H462" stroke="#1F3A52" stroke-width="10"/>
+    </g>
+  </g></g></svg>

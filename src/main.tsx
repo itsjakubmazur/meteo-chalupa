@@ -1,3 +1,4 @@
+import { setStation } from "./lib/station";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geologica";
@@ -22,3 +23,8 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+// klepnutí na upozornění jiné stanice, když je appka otevřená
+navigator.serviceWorker?.addEventListener("message", (e) => {
+  if (e.data?.type === "station" && typeof e.data.slug === "string") setStation(e.data.slug);
+});

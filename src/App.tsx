@@ -5,6 +5,7 @@ import { useLayoutEffect } from "react";
 import { isDemo } from "./lib/data";
 import { useAutoRefresh } from "./lib/hooks";
 import { useReveal } from "./lib/reveal";
+import { useStation } from "./lib/station";
 
 // z ikony na ploše už návod k přidání ikony nedává smysl
 const standalone = typeof window !== "undefined" &&
@@ -18,14 +19,15 @@ import Records from "./pages/Records";
 function Shell() {
   useAutoRefresh();
   const loc = useLocation();
-  useReveal(loc.pathname);
+  const st = useStation();
+  useReveal(`${st.id}${loc.pathname}`);
   // přepnutí záložky: nová stránka vždy od začátku
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   return (
     <div className="app">
-      <AppSky />
+      <AppSky key={st.id} />
       {isDemo && <p className="demo-flag">Ukázková data</p>}
-      <div key={loc.pathname} className="fade">
+      <div key={`${st.id}${loc.pathname}`} className="fade">
         <Routes>
           <Route path="/" element={<Now />} />
           <Route path="/historie" element={<History />} />

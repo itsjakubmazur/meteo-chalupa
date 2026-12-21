@@ -1,7 +1,7 @@
 // Srážkový radar: snímky ČHMÚ za poslední 2 hodiny přes světlou mapu,
 // smyčka se zastaví na posledním snímku. Načítá se, až je karta vidět.
 import { useEffect, useRef, useState } from "react";
-import { LAT, LON } from "../lib/forecast";
+import { station } from "../lib/station";
 import { clock } from "../lib/format";
 
 type Frame = { time: number; url: string };
@@ -106,8 +106,8 @@ export function Radar() {
   }, [playing, i, frames.length]);
 
   // chalupa je kousek od východního okraje radaru, proto ji posuneme vpravo od středu
-  const home = world(LAT, LON, Z);
-  const cx = home.x - SRC * 0.14, cy = home.y;
+  const home = world(station().lat, station().lon, Z);
+  const cx = home.x - SRC * (station().slug === "chalupa" ? 0.14 : 0), cy = home.y;
   const x0 = Math.floor((cx - SRC / 2) / 256), y0 = Math.floor((cy - SRC / 2) / 256);
   const x1 = Math.floor((cx + SRC / 2) / 256), y1 = Math.floor((cy + SRC / 2) / 256);
   const s = w / SRC;
@@ -152,7 +152,7 @@ export function Radar() {
           onChange={(e) => { setPlaying(false); setI(Number(e.target.value)); }} />
         <span className="radar-time">{label}</span>
       </div>
-      <p className="muted small">Tečka je chalupa. Modrá a zelená slabý déšť nebo sníh, žlutá a červená silný, bouřka. Světlejší barvy jsou srážky, které nedopadnou na zem. Data ČHMÚ, mapa © OpenStreetMap</p>
+      <p className="muted small">Tečka je {station().name === "Chalupa" ? "chalupa" : station().name}. Modrá a zelená slabý déšť nebo sníh, žlutá a červená silný, bouřka. Světlejší barvy jsou srážky, které nedopadnou na zem. Data ČHMÚ, mapa © OpenStreetMap</p>
     </section>
   );
 }

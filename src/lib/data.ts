@@ -3,8 +3,9 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { demoApi } from "./demo";
+import { station } from "./station";
 
-export const STATION = "IVENDR18";
+const sid = () => station().id;
 
 export type Obs = {
   obs_time: string;
@@ -84,14 +85,14 @@ function supabaseApi(url: string, key: string): Api {
   };
   return {
     async station() {
-      return ok(await sb.from("meteo_station").select("id,name,first_obs_date").eq("id", STATION).single());
+      return ok(await sb.from("meteo_station").select("id,name,first_obs_date").eq("id", sid()).single());
     },
     async obs(fromIso, toIso) {
       // PostgREST vrací nejvýš 1000 řádků, delší rozsahy se stránkují.
       const out: Obs[] = [];
       for (let page = 0; page < 10; page++) {
         const rows = ok(
-          await sb.from("meteo_observations").select(OBS_COLS).eq("station_id", STATION)
+          await sb.from("meteo_observations").select(OBS_COLS).eq("station_id", sid())
             .gte("obs_time", fromIso).lt("obs_time", toIso).order("obs_time")
             .range(page * 1000, page * 1000 + 999),
         ) as unknown as Obs[];
@@ -102,25 +103,31 @@ function supabaseApi(url: string, key: string): Api {
     },
     async latest() {
       const rows = ok(
-        await sb.from("meteo_observations").select(OBS_COLS).eq("station_id", STATION)
+        await sb.from("meteo_observations").select(OBS_COLS).eq("station_id", sid())
           .order("obs_time", { ascending: false }).limit(1),
       ) as unknown as Obs[];
       return rows[0] ?? null;
     },
     async daily(fromDay, toDay) {
-      return ok(
-        await sb.from("meteo_daily").select(DAILY_COLS).eq("station_id", STATION)
-          .gte("day", fromDay).lte("day", toDay).order("day").limit(1000),
-      ) as unknown as Daily[];
+      const out: Daily[] = [];
+      for (let page = 0; page < 20; page++) {
+        const rows = ok(
+          await sb.from("meteo_daily").select(DAILY_COLS).eq("station_id", sid())
+            .gte("day", fromDay).lte("day", toDay).order("day").range(page * 1000, page * 1000 + 999),
+        ) as unknown as Daily[];
+        out.push(...rows);
+        if (rows.length < 1000) break;
+      }
+      return out;
     },
     async recordsAll() {
-      return ok(await sb.from("meteo_records_alltime").select("kind,value,day")) as RecordRow[];
+      return ok(await sb.from("meteo_records_alltime").select("kind,value,day").eq("station_id", sid())) as RecordRow[];
     },
     async recordsByMonth() {
-      return ok(await sb.from("meteo_records_by_month").select("kind,month,value,day")) as RecordRow[];
+      return ok(await sb.from("meteo_records_by_month").select("kind,month,value,day").eq("station_id", sid())) as RecordRow[];
     },
     async climate() {
-      return ok(await sb.from("meteo_climate_day_counts").select("*").order("year").order("month")) as ClimateRow[];
+      return ok(await sb.from("meteo_climate_day_counts").select("*").eq("station_id", sid()).order("year").order("month")) as ClimateRow[];
     },
   };
 }

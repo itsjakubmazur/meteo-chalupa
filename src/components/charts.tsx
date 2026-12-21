@@ -469,7 +469,7 @@ export function MonthBand({
     main: a?.temp_max != null ? `${num(a.temp_min)} až ${temp(a.temp_max)}` : a ? "teplota chybí" : "bez dat",
     muted: a?.temp_max == null,
     subs: [
-      a && a.temp_max != null && <span className="rain">{(a.precip_mm ?? 0) >= 0.1 ? `${num(a.precip_mm)} mm` : "bez srážek"}</span>,
+      a && a.temp_max != null && a.precip_mm != null && <span className="rain">{(a.precip_mm ?? 0) >= 0.1 ? `${num(a.precip_mm)} mm` : "bez srážek"}</span>,
       compare && ac?.temp_max != null && `loni ${num(ac.temp_min)} až ${num(ac.temp_max)}`,
     ],
   } : null;

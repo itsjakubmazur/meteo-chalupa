@@ -1,7 +1,11 @@
-# Meteo Chalupa
+# Naše počasí (dřív Meteo Chalupa)
 
-Počasí ze stanice IVENDR18 (chalupa u Českého Těšína) pro mámu: teď, historie, rekordy.
-Appka: https://itsjakubmazur.github.io/meteo-chalupa/
+Počasí ze dvou stanic: chalupa IVENDR18 (u Českého Těšína, pro mámu) a Brno IBRNO445
+(jen teplota, vlhkost a tlak). Teď, historie, rekordy, upozornění.
+Appka: https://itsjakubmazur.github.io/meteo-chalupa/ (adresa zůstává kvůli ikonám na plochách)
+
+Stanice jsou v `meteo.stations` a v `src/lib/station.ts`. Nowcast (repo itsjakubmazur/nowcast)
+bere data obou stanic odsud přes `public.meteo_observations`, sám WU nevolá.
 
 ## Jak to funguje
 

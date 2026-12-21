@@ -3,6 +3,8 @@
 // nový rekord stanice (8 h), shrnutí týdne (neděle 18 h) a měsíce (1. den v 9 h).
 // WU nevolá. Data: vlastní DB (měření) + Open-Meteo (předpověď, zdarma, bez klíče).
 //
+// Pro každou aktivní stanici zvlášť; odběr si v meteo.push_subscriptions.stations vybírá stanice.
+//
 // POST {"task": "check"}                    každých 30 min (pg_cron)
 // POST {"task": "test", "endpoint": "..."}  zkušební upozornění na jeden odběr
 // POST {"task": "preview-weekly"}           text týdenního shrnutí, nic neposílá
@@ -16,8 +18,17 @@ import postgres from "npm:postgres@3.4.5";
 import webpush from "npm:web-push@3.6.7";
 import { type DayFc as GDay, type HourFc as GHour, evaluateCrops, gardenTips } from "./garden.ts";
 
-const STATION = "IVENDR18";
-const LAT = 49.6814, LON = 18.7346;
+// Stanice z meteo.stations; chalupa je výchozí (její upozornění mají klíče a nadpisy jako dřív).
+const HOME = "IVENDR18";
+type St = { id: string; name: string; slug: string; lat: number; lon: number; loc: string; garden: boolean };
+const LOC: Record<string, string> = { IVENDR18: "na chalupě", IBRNO445: "v Brně" };
+async function stationList(): Promise<St[]> {
+  const rows = await sql`select id, name, slug, lat, lon from meteo.stations where active and lat is not null order by sort, id`;
+  return rows.map((r) => ({
+    id: r.id, name: r.name, slug: r.slug ?? r.id, lat: Number(r.lat), lon: Number(r.lon),
+    loc: LOC[r.id] ?? `u stanice ${r.name}`, garden: r.id === HOME,
+  }));
+}
 const APP_URL = "https://itsjakubmazur.github.io/meteo-chalupa/";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
 
@@ -45,9 +56,9 @@ async function vapid() {
 
 type Hour = GHour & { code: number; gust: number | null; snow: number };
 type FcDay = GDay & { code: number; gust: number | null };
-async function forecast(): Promise<{ hours: Hour[]; days: FcDay[] }> {
+async function forecast(st: St): Promise<{ hours: Hour[]; days: FcDay[] }> {
   const q = new URLSearchParams({
-    latitude: String(LAT), longitude: String(LON),
+    latitude: String(st.lat), longitude: String(st.lon),
     hourly: "temperature_2m,precipitation,weather_code,wind_gusts_10m,snowfall,soil_temperature_6cm",
     daily: "weather_code,temperature_2m_min,temperature_2m_max,precipitation_sum,snowfall_sum,et0_fao_evapotranspiration,wind_gusts_10m_max",
     timezone: "Europe/Prague", timeformat: "unixtime", forecast_days: "16", wind_speed_unit: "kmh",
@@ -79,21 +90,22 @@ function isoWeek(day: string) {
 }
 
 /** Neděle 18–19 h: jak byl týden a co čeká ten příští. */
-async function weekly(now: number, days: FcDay[], force = false): Promise<Alert | null> {
+async function weekly(st: St, now: number, days: FcDay[], force = false): Promise<Alert | null> {
   const today = pragueDay(now);
   if (!force && (weekday(today) !== 0 || pragueHour(now) !== 18)) return null;
   const rows = await sql`
     select day::text as day, temp_min, temp_max, precip_mm from meteo.daily_summary
-     where station_id = ${STATION} and day > (${today}::date - 7) and day <= ${today}::date and temp_max is not null
+     where station_id = ${st.id} and day > (${today}::date - 7) and day <= ${today}::date and temp_max is not null
      order by day`;
   if (rows.length < 4) return null;
   const lo = rows.reduce((a, r) => (Number(r.temp_min) < Number(a.temp_min) ? r : a));
   const hi = rows.reduce((a, r) => (Number(r.temp_max) > Number(a.temp_max) ? r : a));
   const rain = rows.reduce((a, r) => a + Number(r.precip_mm ?? 0), 0);
+  const gauge = rows.some((r) => r.precip_mm !== null);
   const parts = [
     `Týden od ${num(Number(lo.temp_min), 0)} do ${num(Number(hi.temp_max), 0)} °C, nejtepleji ${WD4[weekday(hi.day)]}`,
-    rain >= 1 ? `napršelo ${num(rain, 0)} mm` : "skoro nepršelo",
   ];
+  if (gauge) parts[0] += rain >= 1 ? `. Napršelo ${num(rain, 0)} mm` : ". Skoro nepršelo";
   const next = days.filter((d) => d.day > today).slice(0, 7);
   if (next.length >= 5) {
     const nMin = Math.min(...next.map((d) => d.tmin)), nMax = Math.max(...next.map((d) => d.tmax));
@@ -104,7 +116,7 @@ async function weekly(now: number, days: FcDay[], force = false): Promise<Alert 
     if (frost && Number(lo.temp_min) >= 0) fc += ", vrátí se mrazy";
     parts.push(fc);
   }
-  return { kind: "weekly", key: isoWeek(today), title: "Jaký byl týden na chalupě", body: parts.join(". ").replace(/\. (\S)/g, (_m, c) => `. ${c.toUpperCase()}`) };
+  return { kind: "weekly", key: isoWeek(today), title: `Jaký byl týden ${st.loc}`, body: parts.join(". ").replace(/\. (\S)/g, (_m, c) => `. ${c.toUpperCase()}`) };
 }
 
 const MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
@@ -119,7 +131,7 @@ const isFreezing = (c: number) => c === 56 || c === 57 || c === 66 || c === 67;
 const precipWord = (h: Hour) => isFreezing(h.code) ? "mrznoucí déšť" : h.snow > 0 || isSnowCode(h.code) ? (h.temp > 0.5 ? "déšť se sněhem" : "sníh") : h.code >= 95 ? "bouřka" : "déšť";
 
 /** Ranní přehled v 7 h: teplota teď a přes den, kdy a co bude padat, večerní mráz. */
-function morning(now: number, hours: Hour[], tempNow: number | null, adj: (h: Hour) => number, force = false): Alert | null {
+function morning(st: St, now: number, hours: Hour[], tempNow: number | null, adj: (h: Hour) => number, force = false): Alert | null {
   const today = pragueDay(now);
   if (!force && pragueHour(now) !== 7) return null;
   const day = hours.filter((h) => pragueDay(h.t) === today && pragueHour(h.t) >= 7 && pragueHour(h.t) <= 21);
@@ -137,14 +149,14 @@ function morning(now: number, hours: Hour[], tempNow: number | null, adj: (h: Ho
   const gust = Math.max(0, ...day.map((h) => h.gust ?? 0));
   if (gust >= 50) parts.push(`Vítr v nárazech až ${num(gust, 0)} km/h`);
   if (night.length && Math.min(...night.map(adj)) < 0 && lo >= 0) parts.push("Večer začne mrznout");
-  return { kind: "morning", key: today, title: "Dnes na chalupě", body: parts.join(". ") };
+  return { kind: "morning", key: today, title: `Dnes ${st.loc}`, body: parts.join(". ") };
 }
 
 /** Večer v 19 h tip na zahradu: nově vhodná doba pro plodinu, nebo mráz na sazenice. Jinak mlčí. */
-async function garden(now: number, hours: Hour[], days: FcDay[], force = false): Promise<Alert | null> {
+async function garden(st: St, now: number, hours: Hour[], days: FcDay[], force = false): Promise<Alert | null> {
   const today = pragueDay(now);
-  if (!force && pragueHour(now) !== 19) return null;
-  const [{ r7 }] = await sql`select sum(precip_mm) as r7 from meteo.daily_summary where station_id = ${STATION} and day >= ${addDays(today, -7)}::date and day < ${today}::date`;
+  if (!st.garden || (!force && pragueHour(now) !== 19)) return null;
+  const [{ r7 }] = await sql`select sum(precip_mm) as r7 from meteo.daily_summary where station_id = ${st.id} and day >= ${addDays(today, -7)}::date and day < ${today}::date`;
   const year = today.slice(0, 4);
   const crops = evaluateCrops(today, days, hours).filter((c) => c.kind === "now");
   const keys = crops.map((c) => `${year}:${c.crop.name}:${c.crop.action}`);
@@ -170,7 +182,7 @@ async function garden(now: number, hours: Hour[], days: FcDay[], force = false):
 }
 
 /** 1. den v měsíci v 9 h: jaký byl minulý měsíc, proti loňsku ze dnů změřených v obou letech. */
-async function monthly(now: number, force = false): Promise<Alert | null> {
+async function monthly(st: St, now: number, force = false): Promise<Alert | null> {
   const today = pragueDay(now);
   if (!force && (today.slice(8) !== "01" || pragueHour(now) !== 9)) return null;
   const first = `${addDays(`${today.slice(0, 8)}01`, -1).slice(0, 8)}01`;
@@ -179,7 +191,7 @@ async function monthly(now: number, force = false): Promise<Alert | null> {
     select d.day::text as day, d.temp_min, d.temp_max, d.temp_avg, d.precip_mm, l.temp_avg as ly_avg
       from meteo.daily_summary d
       left join meteo.daily_summary l on l.station_id = d.station_id and l.day = d.day - interval '1 year'
-     where d.station_id = ${STATION} and d.day >= ${first}::date and d.day < ${`${today.slice(0, 8)}01`}::date and d.temp_max is not null
+     where d.station_id = ${st.id} and d.day >= ${first}::date and d.day < ${`${today.slice(0, 8)}01`}::date and d.temp_max is not null
      order by d.day`;
   if (rows.length < 15) return null;
   const lo = rows.reduce((a, r) => (Number(r.temp_min) < Number(a.temp_min) ? r : a));
@@ -190,21 +202,21 @@ async function monthly(now: number, force = false): Promise<Alert | null> {
   if (pairs.length >= 10) {
     const diff = pairs.reduce((a, r) => a + Number(r.temp_avg) - Number(r.ly_avg), 0) / pairs.length;
     parts.push(Math.abs(diff) < 0.3 ? `${cap(MONTHS[m])} byl teplotně stejný jako loni` : `${cap(MONTHS[m])} byl o ${num(Math.abs(diff))} °C ${diff > 0 ? "teplejší" : "chladnější"} než loni`);
-  } else parts.push(`${cap(MONTHS[m])} na chalupě`);
-  parts.push(`Napršelo ${num(rain, 0)} mm`);
+  } else parts.push(`${cap(MONTHS[m])} ${st.loc}`);
+  if (rows.some((r) => r.precip_mm !== null)) parts.push(`Napršelo ${num(rain, 0)} mm`);
   parts.push(`Nejtepleji ${dl(hi.day)} ${num(Number(hi.temp_max))} °C, nejchladněji ${dl(lo.day)} ${num(Number(lo.temp_min))} °C`);
   return { kind: "monthly", key: first.slice(0, 7), title: `Jaký byl ${MONTHS[m]}`, body: parts.join(". ") };
 }
 
 /** V 8 h: překonal včerejšek rekord stanice? */
-async function record(now: number, force = false): Promise<Alert | null> {
+async function record(st: St, now: number, force = false): Promise<Alert | null> {
   const today = pragueDay(now);
   if (!force && pragueHour(now) !== 8) return null;
   const y = addDays(today, -1);
-  const [d] = await sql`select temp_max, temp_min, precip_mm, gust_max from meteo.daily_summary where station_id = ${STATION} and day = ${y}::date`;
+  const [d] = await sql`select temp_max, temp_min, precip_mm, gust_max from meteo.daily_summary where station_id = ${st.id} and day = ${y}::date`;
   const [p] = await sql`
     select max(temp_max) as tmax, min(temp_min) as tmin, max(precip_mm) as rain, max(gust_max) as gust, count(*)::int as n
-      from meteo.daily_summary where station_id = ${STATION} and day < ${y}::date`;
+      from meteo.daily_summary where station_id = ${st.id} and day < ${y}::date`;
   if (!d || !p || p.n < 180) return null;
   const hits: string[] = [];
   if (d.temp_max !== null && p.tmax !== null && Number(d.temp_max) > Number(p.tmax)) hits.push(`nejvyšší teplota ${num(Number(d.temp_max))} °C (dosud ${num(Number(p.tmax))})`);
@@ -249,13 +261,13 @@ function wind(now: number, hours: Hour[], force = false): Alert | null {
   return { kind: "wind", key: pragueDay(peak.t), title: "Silný vítr", body: `Kolem ${fmtTime(peak.t)}${pragueDay(peak.t) === pragueDay(now) ? "" : " zítra"} nárazy až ${num(peak.gust ?? 0, 0)} km/h. Ukliď lehké věci ze zahrady` };
 }
 
-async function evaluate(force = false): Promise<Alert[]> {
+async function evaluate(st: St, force = false): Promise<Alert[]> {
   const now = Date.now();
   const out: Alert[] = [];
-  const [last] = await sql`select max(obs_time) as t from meteo.observations where station_id = ${STATION}`;
+  const [last] = await sql`select max(obs_time) as t from meteo.observations where station_id = ${st.id}`;
   const [lastT] = await sql`
     select obs_time as t, temp_c from meteo.observations
-     where station_id = ${STATION} and temp_c is not null order by obs_time desc limit 1`;
+     where station_id = ${st.id} and temp_c is not null order by obs_time desc limit 1`;
   const lastAny = last?.t ? new Date(last.t).getTime() : 0;
   const lastTemp = lastT?.t ? new Date(lastT.t).getTime() : 0;
 
@@ -268,8 +280,8 @@ async function evaluate(force = false): Promise<Alert[]> {
     });
   }
 
-  const { hours, days } = await forecast();
-  const wk = await weekly(now, days, force);
+  const { hours, days } = await forecast(st);
+  const wk = await weekly(st, now, days, force);
   if (wk) out.push(wk);
   // navázání předpovědi na poslední měření (rozdíl odezní za ~6 h), stejně jako v appce
   const fresh = lastT && now - lastTemp < 2 * 3600000;
@@ -281,10 +293,10 @@ async function evaluate(force = false): Promise<Alert[]> {
   const adj = (h: Hour) => h.temp + (fresh ? off * Math.exp(-(h.t - lastTemp) / (6 * 3600000)) : 0);
 
   const extra = [
-    morning(now, hours, fresh ? Number(lastT.temp_c) : null, adj, force),
-    await garden(now, hours, days, force),
-    await monthly(now, force),
-    await record(now, force),
+    morning(st, now, hours, fresh ? Number(lastT.temp_c) : null, adj, force),
+    await garden(st, now, hours, days, force),
+    await monthly(st, now, force),
+    await record(st, now, force),
     snowIce(now, hours, adj, force),
     wind(now, hours, force),
   ];
@@ -299,7 +311,7 @@ async function evaluate(force = false): Promise<Alert[]> {
       const minT = adj(min);
       const [{ m48 }] = await sql`
         select min(temp_c) as m48 from meteo.observations
-         where station_id = ${STATION} and obs_time > now() - interval '48 hours'`;
+         where station_id = ${st.id} and obs_time > now() - interval '48 hours'`;
       const firstFrost = minT < 0 && (m48 === null || Number(m48) >= 0);
       const hard = minT <= -10;
       if (firstFrost || hard) {
@@ -324,14 +336,23 @@ async function evaluate(force = false): Promise<Alert[]> {
       body: `Nejvíc kolem ${fmtTime(peak.t)}, za 12 hodin asi ${num(sum, 0)} mm`,
     });
   }
+  // jiná stanice než chalupa: vlastní klíče v logu a jméno stanice v nadpisu, kde chybí
+  if (st.id !== HOME) {
+    for (const a of out) {
+      a.key = `${st.id}:${a.key}`;
+      if (!["weekly", "morning", "monthly"].includes(a.kind)) a.title = `${st.name}: ${a.title[0].toLowerCase()}${a.title.slice(1)}`;
+    }
+  }
   return out;
 }
 
-async function send(subs: { endpoint: string; p256dh: string; auth: string }[], a: Omit<Alert, "key">) {
+const urlFor = (st: St) => (st.id === HOME ? APP_URL : `${APP_URL}?stanice=${st.slug}`);
+
+async function send(subs: { endpoint: string; p256dh: string; auth: string }[], a: Omit<Alert, "key">, url = APP_URL) {
   const k = await vapid();
   webpush.setVapidDetails(APP_URL, k.publicKey, k.privateKey);
   let ok = 0, gone = 0;
-  const payload = JSON.stringify({ title: a.title, body: a.body, url: APP_URL, tag: a.kind });
+  const payload = JSON.stringify({ title: a.title, body: a.body, url, tag: a.kind });
   for (const s of subs) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 6 * 3600, urgency: "high" });
@@ -353,7 +374,17 @@ async function send(subs: { endpoint: string; p256dh: string; auth: string }[], 
 
 async function check() {
   await vapid();
-  const alerts = await evaluate();
+  const evaluated: string[] = [];
+  const sent = [];
+  for (const st of await stationList()) {
+    const alerts = await evaluate(st);
+    evaluated.push(...alerts.map((a) => `${a.kind}:${a.key}`));
+    sent.push(...(await deliver(st, alerts)));
+  }
+  return { evaluated, sent };
+}
+
+async function deliver(st: St, alerts: Alert[]) {
   const sent = [];
   for (const a of alerts) {
     // zapsat dřív, než se pošle: souběžný běh nepošle totéž dvakrát
@@ -363,10 +394,11 @@ async function check() {
     for (const m of a.markers ?? []) {
       await sql`insert into meteo.alert_log (kind, key, title) values (${m.kind}, ${m.key}, ${a.title}) on conflict do nothing`;
     }
-    const subs = await sql`select endpoint, p256dh, auth from meteo.push_subscriptions where ${a.kind} = any(kinds) and fails < 10`;
-    sent.push({ ...a, ...(await send(subs as never, a)) });
+    const subs = await sql`select endpoint, p256dh, auth from meteo.push_subscriptions
+                            where ${a.kind} = any(kinds) and ${st.id} = any(stations) and fails < 10`;
+    sent.push({ ...a, ...(await send(subs as never, a, urlFor(st))) });
   }
-  return { evaluated: alerts.map((a) => `${a.kind}:${a.key}`), sent };
+  return sent;
 }
 
 async function test(endpoint: string) {
@@ -376,6 +408,14 @@ async function test(endpoint: string) {
   if (recent.n > 5) return { error: "příliš mnoho zkoušek" };
   await sql`insert into meteo.alert_log (kind, key, title) values ('test', ${crypto.randomUUID()}, 'zkouška')`;
   return await send(subs as never, { kind: "sensor", title: "Upozornění fungují", body: "Takhle přijde zpráva, když bude v noci mrznout nebo silně pršet" });
+}
+
+async function previewAll(fn: (st: St) => Promise<(Alert | null)[]>) {
+  const out: Record<string, unknown> = {};
+  for (const st of await stationList()) {
+    out[st.id] = (await fn(st)).filter((a): a is Alert => !!a).map((a) => ({ kind: a.kind, key: a.key, title: a.title, body: a.body }));
+  }
+  return out;
 }
 
 const CORS = {
@@ -391,8 +431,8 @@ Deno.serve(async (req) => {
     const task = body.task ?? "check";
     const result = task === "test" && typeof body.endpoint === "string" ? await test(body.endpoint)
       : task === "check" ? await check()
-      : task === "preview-weekly" ? await weekly(Date.now(), (await forecast()).days, true)
-      : task === "preview" ? (await evaluate(true)).map((a) => ({ kind: a.kind, title: a.title, body: a.body }))
+      : task === "preview-weekly" ? await previewAll(async (st) => [await weekly(st, Date.now(), (await forecast(st)).days, true)])
+      : task === "preview" ? await previewAll((st) => evaluate(st, true))
       : { error: `neznámý task ${task}` };
     return Response.json({ task, result }, { headers: CORS });
   } catch (e) {

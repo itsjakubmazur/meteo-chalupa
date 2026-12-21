@@ -1,6 +1,6 @@
 // Poloha slunce, východ a západ, fáze měsíce. Postup podle SunCalc (V. Agafonkin, BSD),
 // zkrácený na to, co appka potřebuje. Čas v ms, úhly ve stupních.
-import { LAT, LON } from "./forecast";
+import { station } from "./station";
 
 const RAD = Math.PI / 180;
 const DAY_MS = 86400000;
@@ -17,7 +17,7 @@ const rightAscension = (l: number, b: number) => Math.atan2(Math.sin(l) * Math.c
 const siderealTime = (d: number, lw: number) => RAD * (280.16 + 360.9856235 * d) - lw;
 
 /** Výška slunce nad obzorem (°) v čase t. */
-export function sunAltitude(t: number, lat = LAT, lon = LON): number {
+export function sunAltitude(t: number, lat = station().lat, lon = station().lon): number {
   const lw = RAD * -lon, phi = RAD * lat, d = toDays(t);
   const M = solarMeanAnomaly(d), L = eclipticLongitude(M);
   const dec = declination(L, 0), ra = rightAscension(L, 0);
@@ -26,7 +26,7 @@ export function sunAltitude(t: number, lat = LAT, lon = LON): number {
 }
 
 /** Východ, poledne a západ slunce pro den obsahující čas t. */
-export function sunTimes(t: number, lat = LAT, lon = LON): { rise: number; noon: number; set: number; noonAlt: number } {
+export function sunTimes(t: number, lat = station().lat, lon = station().lon): { rise: number; noon: number; set: number; noonAlt: number } {
   const lw = RAD * -lon, phi = RAD * lat;
   const d = toDays(t);
   const n = Math.round(d - 0.0009 - lw / (2 * Math.PI));

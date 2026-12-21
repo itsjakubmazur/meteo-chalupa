@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { station } from "./station";
 
 // ── Načítání s pamětí: nejdřív poslední uložená data, pak čerstvá ze sítě ────
 type QueryState<T> = {
@@ -11,7 +12,9 @@ type QueryState<T> = {
   loading: boolean;
 };
 
-const PREFIX = "meteo:v1:";
+// mezipaměť zvlášť pro každou stanici (chalupa si nechává původní klíče)
+const BASE = "meteo:v1:";
+const prefix = () => (station().id === "IVENDR18" ? BASE : `${BASE}${station().id}:`);
 const listeners = new Set<() => void>();
 export const refreshAll = () => listeners.forEach((f) => f());
 
@@ -58,16 +61,16 @@ export function prefetch<T>(key: string, fn: () => Promise<T>) {
 
 function read<T>(key: string): { data: T; at: number } | null {
   try {
-    const raw = localStorage.getItem(PREFIX + key);
+    const raw = localStorage.getItem(prefix() + key);
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 }
 function write(key: string, data: unknown, at: number) {
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify({ data, at }));
+    localStorage.setItem(prefix() + key, JSON.stringify({ data, at }));
   } catch {
     // plné úložiště: smaž staré položky a zkus to znovu
-    Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage).filter((k) => k.startsWith(BASE)).forEach((k) => localStorage.removeItem(k));
   }
 }
 

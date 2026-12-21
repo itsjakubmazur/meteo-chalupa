@@ -1,7 +1,8 @@
 // Karta „Upozornění do telefonu“: zapnutí push zpráv a vypínače jednotlivých druhů.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { KINDS, type PushState, getKinds, pushState, sendTest, setKinds, subscribe, unsubscribe } from "../lib/push";
+import { KINDS, type PushState, getKinds, getStations, pushState, sendTest, setKinds, setStations, subscribe, unsubscribe } from "../lib/push";
+import { STATIONS, station } from "../lib/station";
 import { Bell } from "./icons";
 
 export function AlertsCard() {
@@ -10,8 +11,13 @@ export function AlertsCard() {
   const [err, setErr] = useState<string | null>(null);
   const [tested, setTested] = useState(false);
   const [kinds, setKindsState] = useState<string[] | null>(null);
+  const [stations, setStationsState] = useState<string[] | null>(null);
   useEffect(() => { pushState().then(setState).catch(() => setState("unsupported")); }, []);
-  useEffect(() => { if (state === "on") getKinds().then(setKindsState).catch(() => setKindsState(null)); }, [state]);
+  useEffect(() => {
+    if (state !== "on") return;
+    getKinds().then(setKindsState).catch(() => setKindsState(null));
+    getStations().then(setStationsState).catch(() => setStationsState(null));
+  }, [state]);
   if (state === null || state === "unsupported") return null;
 
   const run = async (fn: () => Promise<PushState>) => {
@@ -33,7 +39,11 @@ export function AlertsCard() {
           <p className={state === "denied" ? "alerts-state warn" : "alerts-state"}>{status}</p>
         </div>
         {state === "off" && (
-          <button type="button" className="btn primary" disabled={busy} onClick={() => run(subscribe)}>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => run(async () => {
+            const s = await subscribe();
+            if (s === "on" && station().id !== STATIONS[0].id) await setStations([station().id]);
+            return s;
+          })}>
             {busy ? "Zapínám" : "Zapnout"}
           </button>
         )}
@@ -42,6 +52,29 @@ export function AlertsCard() {
       <details className="alerts-more">
         <summary>{state === "on" ? "Co hlásí a nastavení" : "Co upozornění hlásí"}</summary>
         {state !== "on" && <p>Ranní přehled počasí, varování před mrazem, silným deštěm, sněhem, náledím a větrem, tipy na zahradu, nové rekordy a shrnutí týdne a měsíce. Každé se dá vypnout zvlášť</p>}
+        {state === "on" && stations && (
+          <>
+            <p className="alerts-sub">Ze stanic</p>
+            <ul className="alerts-kinds">
+              {STATIONS.map((st) => (
+                <li key={st.id}>
+                  <label className="toggle">
+                    <span className="alerts-kind-text"><span>{st.name}</span></span>
+                    <input type="checkbox" checked={stations.includes(st.id)}
+                      onChange={async (e) => {
+                        const prev = stations;
+                        const next = e.target.checked ? [...stations, st.id] : stations.filter((x) => x !== st.id);
+                        setStationsState(next); setErr(null);
+                        try { await setStations(next); } catch (x) { setStationsState(prev); setErr((x as Error).message); }
+                      }} />
+                    <span className="track" aria-hidden><span className="thumb" /></span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="alerts-sub">Co hlásit</p>
+          </>
+        )}
         {state === "on" && kinds && (
           <ul className="alerts-kinds">
             {KINDS.map((k) => (

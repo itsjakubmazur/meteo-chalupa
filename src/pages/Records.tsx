@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { station } from "../lib/station";
 import { useNavigate } from "react-router-dom";
 import { Ledger, Row } from "../components/ui";
 import { api, type ClimateRow, type RecordKind, type RecordRow } from "../lib/data";
@@ -50,7 +51,7 @@ export default function Records() {
     <main className="screen records">
       <header className="screen-head">
         <h1>Rekordy</h1>
-        {first && <p className="muted">Od {dayLong(first)}</p>}
+        <p className="muted">{station().name}{first ? `, měří od ${dayLong(first)}` : ""}</p>
       </header>
 
       <HeatingCard daily={dailyQ.data ?? []} today={today} />
@@ -111,7 +112,7 @@ export default function Records() {
               <Count label="tropické noci" n={yr.tropical_nights} hint="min ≥ 20 °C" />
               <Count label="mrazové dny" n={yr.frost_days} hint="min < 0 °C" />
               <Count label="ledové dny" n={yr.ice_days} hint="max < 0 °C" />
-              <Count label="dny se srážkami" n={yr.precip_days} hint="≥ 1 mm" />
+              {station().rain && <Count label="dny se srážkami" n={yr.precip_days} hint="≥ 1 mm" />}
             </dl>
             <p className="muted small">Změřeno {yr.days_measured} dní</p>
           </article>

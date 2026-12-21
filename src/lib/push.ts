@@ -96,3 +96,18 @@ export async function setKinds(kinds: string[]): Promise<void> {
   const { error } = await sb.rpc("meteo_push_set_kinds", { p_endpoint: ep, p_kinds: kinds });
   if (error) throw new Error("Nastavení se nepodařilo uložit");
 }
+
+/** Stanice, ze kterých chodí upozornění (dosavadní odběry mají jen chalupu). */
+export async function getStations(): Promise<string[] | null> {
+  const ep = await endpoint();
+  if (!ep || !sb) return null;
+  const { data, error } = await sb.rpc("meteo_push_stations", { p_endpoint: ep });
+  return error ? null : ((data as string[] | null) ?? null);
+}
+
+export async function setStations(ids: string[]): Promise<void> {
+  const ep = await endpoint();
+  if (!ep || !sb) return;
+  const { error } = await sb.rpc("meteo_push_set_stations", { p_endpoint: ep, p_stations: ids });
+  if (error) throw new Error("Nastavení se nepodařilo uložit");
+}

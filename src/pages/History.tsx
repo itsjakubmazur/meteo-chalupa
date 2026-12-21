@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MonthCalendar } from "../components/calendar";
 import { LineChart, MonthBand, TempCurve, YearChart } from "../components/charts";
+import { station } from "../lib/station";
 import { ChartSkeleton, Ledger, Notice, Row, Segmented, Stripes } from "../components/ui";
 import { api, type Daily, type Obs } from "../lib/data";
 import { compareTemp, mean, missingTempDays, monthly } from "../lib/derive";
@@ -59,6 +60,7 @@ export default function History() {
     <main className="screen history">
       <header className="screen-head">
         <h1>Historie</h1>
+        <p className="muted">{station().name}</p>
       </header>
       <Segmented<View> label="Období" value={view} onChange={(v) => { dir.current = "none"; set({ v }); }}
         options={[{ value: "den", label: "Den" }, { value: "mesic", label: "Měsíc" }, { value: "rok", label: "Rok" }]} />
@@ -154,7 +156,7 @@ function DayView({ day, first, compare, toggle }: { day: string; first: string |
         {cur !== null && <button type="button" className="chip ghost" onClick={() => setCur(null)} aria-label="Zrušit výběr času">zrušit</button>}
       </div>
       <section className="block chart-card">
-        <TempCurve obs={obs} from={from} to={to} compare={ly} height={250} cursor={cursor} title="Teplota a srážky"
+        <TempCurve obs={obs} from={from} to={to} compare={ly} height={250} cursor={cursor} title={station().rain ? "Teplota a srážky" : "Teplota"}
           label={`Teplota ${dayLong(day)}`} />
         <div className="chart-foot">{toggle}</div>
       </section>
@@ -162,15 +164,15 @@ function DayView({ day, first, compare, toggle }: { day: string; first: string |
       <section className="block chart-card">
         <LineChart obs={obs} from={from} to={to} field="humidity" unit="%" title="Vlhkost" label="Vlhkost" compare={ly} cursor={cursor} />
         <LineChart obs={obs} from={from} to={to} field="pressure_hpa" unit="hPa" title="Tlak" label="Tlak" compare={ly} cursor={cursor} />
-        <LineChart obs={obs} from={from} to={to} field="wind_speed_kmh" unit="km/h" title="Vítr a nárazy" label="Vítr, tečky jsou nárazy" gust cursor={cursor} />
+        {station().wind && <LineChart obs={obs} from={from} to={to} field="wind_speed_kmh" unit="km/h" title="Vítr a nárazy" label="Vítr, tečky jsou nárazy" gust cursor={cursor} />}
       </section>
       {dd && (
         <Ledger>
           <Row label="Nejtepleji" value={temp(dd.temp_max)} sub={dd.temp_max_at ? `v ${clock(dd.temp_max_at)}` : undefined} />
           <Row label="Nejchladněji" value={temp(dd.temp_min)} sub={dd.temp_min_at ? `v ${clock(dd.temp_min_at)}` : undefined} />
           <Row label="Průměr" value={temp(dd.temp_avg)} />
-          <Row label="Srážky" value={`${num(dd.precip_mm ?? 0)} mm`} />
-          <Row label="Nejsilnější náraz" value={`${num(dd.gust_max, 0)} km/h`} />
+          {station().rain && <Row label="Srážky" value={`${num(dd.precip_mm ?? 0)} mm`} />}
+          {station().wind && <Row label="Nejsilnější náraz" value={`${num(dd.gust_max, 0)} km/h`} />}
         </Ledger>
       )}
     </>
@@ -221,7 +223,7 @@ function MonthView({ y, m, first, compare, toggle, onPick }: { y: number; m: num
       {month.length ? (
         <section className="block chart-card side-chart">
           <MonthBand days={days} daily={month} compare={compare ? ly : undefined} onPick={onPick}
-            title="Nejnižší a nejvyšší teplota dne, srážky"
+            title={station().rain ? "Nejnižší a nejvyšší teplota dne, srážky" : "Nejnižší a nejvyšší teplota dne"}
             label={`Denní minima a maxima, ${MONTHS[m - 1]} ${y}`} />
           <div className="chart-foot">{toggle}</div>
         </section>
@@ -235,13 +237,13 @@ function MonthView({ y, m, first, compare, toggle, onPick }: { y: number; m: num
         <Ledger>
           {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayShort(hottest.day)} onClick={() => onPick(hottest.day)} />}
           {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayShort(coldest.day)} onClick={() => onPick(coldest.day)} />}
-          <Row label="Srážky celkem" value={`${num(rain)} mm`} />
+          {station().rain && <Row label="Srážky celkem" value={`${num(rain)} mm`} />}
           {(summer > 0 || summerSeason) && <Row label="Letní dny" value={String(summer)} sub="maximum aspoň 25 °C" />}
           {(frost > 0 || winter) && <Row label="Mrazové dny" value={String(frost)} sub="minimum pod 0 °C" />}
         </Ledger>
       )}
       {gap > 0 && (
-        <p className="compare-note muted">Venkovní čidlo nevysílalo {gap === 1 ? "1 den" : gap < 5 ? `${gap} dny` : `${gap} dní`}, teplota a srážky za ně chybí</p>
+        <p className="compare-note muted">Venkovní čidlo nevysílalo {gap === 1 ? "1 den" : gap < 5 ? `${gap} dny` : `${gap} dní`}, {station().rain ? "teplota a srážky" : "teplota"} za ně chybí</p>
       )}
     </>
   );
@@ -282,7 +284,7 @@ function YearView({ y, first, compare, toggle, onPick, onPickDay }: { y: number;
       {rows.length ? (
         <section className="block chart-card side-chart">
           <YearChart months={months} compare={compare ? lyMonths : undefined} onPick={onPick}
-            title="Průměrné teploty a srážky po měsících"
+            title={station().rain ? "Průměrné teploty a srážky po měsících" : "Průměrné teploty po měsících"}
             label={`Měsíční průměry a úhrny srážek, rok ${y}`} />
           <div className="chart-foot">{toggle}</div>
         </section>
@@ -296,7 +298,7 @@ function YearView({ y, first, compare, toggle, onPick, onPickDay }: { y: number;
         <Ledger>
           {hottest && <Row label="Nejtepleji" value={temp(hottest.temp_max)} sub={dayLong(hottest.day)} />}
           {coldest && <Row label="Nejchladněji" value={temp(coldest.temp_min)} sub={dayLong(coldest.day)} />}
-          <Row label="Srážky celkem" value={`${num(rain, 0)} mm`} />
+          {station().rain && <Row label="Srážky celkem" value={`${num(rain, 0)} mm`} />}
           <Row label="Dní s měřením" value={String(rows.length - missingTempDays(rows))} sub={first && first.startsWith(String(y)) ? `od ${dayLong(first)}` : undefined} />
         </Ledger>
       )}

@@ -20,7 +20,11 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of all) {
-      if (c.url.startsWith(self.registration.scope) && "focus" in c) return c.focus();
+      if (c.url.startsWith(self.registration.scope) && "focus" in c) {
+        // upozornění jiné stanice: otevřená appka se na ni přepne
+        if (url.includes("?stanice=")) c.postMessage({ type: "station", slug: new URL(url).searchParams.get("stanice") });
+        return c.focus();
+      }
     }
     return self.clients.openWindow(url);
   })());

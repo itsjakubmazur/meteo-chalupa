@@ -2,8 +2,7 @@
 // Teplota se na prvních hodinách „navazuje“ na stanici: rozdíl mezi měřením
 // a předpovědí pro teď se během ~6 h vytrácí, aby křivka neskočila.
 
-export const LAT = 49.6814;
-export const LON = 18.7346;
+import { station } from "./station";
 
 export type HourFc = {
   t: number;            // začátek hodiny (ms)
@@ -34,7 +33,7 @@ export type Forecast = { hours: HourFc[]; days: DayFc[]; fetchedAt: number };
 
 export async function fetchForecast(): Promise<Forecast> {
   const q = new URLSearchParams({
-    latitude: String(LAT), longitude: String(LON),
+    latitude: String(station().lat), longitude: String(station().lon),
     hourly: "temperature_2m,precipitation,precipitation_probability,weather_code,wind_gusts_10m,is_day,cloud_cover,snowfall,soil_temperature_6cm,et0_fao_evapotranspiration",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,snowfall_sum,et0_fao_evapotranspiration",
     timezone: "Europe/Prague", timeformat: "unixtime", forecast_days: "16", past_hours: "2",

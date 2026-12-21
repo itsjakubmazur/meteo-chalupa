@@ -5,6 +5,7 @@ import type { Daily } from "../lib/data";
 import { addDays, dayLong, num, temp } from "../lib/format";
 import { useScrub } from "./scrub";
 import { tempColor } from "../lib/tempScale";
+import { STATIONS, setStation, station, useStation } from "../lib/station";
 
 // ── Teplotní proužky: každý den = proužek barvy průměrné teploty ─────────────
 // Prstem nebo myší jde po proužcích jezdit, pod nimi se ukáže den a teplota.
@@ -135,7 +136,7 @@ export function TabBar() {
   const tabs = [
     { to: "/", label: "Teď", icon: Gauge },
     { to: "/historie", label: "Historie", icon: CalendarDays },
-    { to: "/zahrada", label: "Zahrada", icon: Sprout },
+    ...(station().garden ? [{ to: "/zahrada", label: "Zahrada", icon: Sprout }] : []),
     { to: "/rekordy", label: "Rekordy", icon: Trophy },
   ];
   const idx = tabs.findIndex((t) => (t.to === "/" ? loc.pathname === "/" : loc.pathname.startsWith(t.to)));
@@ -162,10 +163,10 @@ export function TabBar() {
 }
 
 export function Segmented<T extends string>({
-  value, options, onChange, label,
-}: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  value, options, onChange, label, className,
+}: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; className?: string }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}
+    <div className={className ? `segmented ${className}` : "segmented"} role="radiogroup" aria-label={label}
       style={{ ["--i" as string]: Math.max(0, options.findIndex((o) => o.value === value)), ["--n" as string]: options.length }}>
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
@@ -194,5 +195,15 @@ export function WindArrow({ deg }: { deg: number | null }) {
       style={{ transform: `rotate(${deg + 180}deg)` }}>
       <path d="M8 2v12M3.5 6.5 8 2l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+// ── Přepínač stanic: nahoře na stránce Teď ─────────────────────────────────
+export function StationSwitch() {
+  const st = useStation();
+  return (
+    <Segmented className="station-switch" label="Stanice" value={st.slug}
+      options={STATIONS.map((s) => ({ value: s.slug, label: s.name }))}
+      onChange={(slug) => { setStation(slug); window.scrollTo(0, 0); }} />
   );
 }

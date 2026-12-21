@@ -6,7 +6,8 @@ import { SunMoon } from "../components/sunmoon";
 import { Radar } from "../components/radar";
 import { DayList, summary } from "../components/forecast";
 import { anchored, fetchForecast } from "../lib/forecast";
-import { ChartSkeleton, Notice, Stripes } from "../components/ui";
+import { ChartSkeleton, Notice, StationSwitch, Stripes } from "../components/ui";
+import { station } from "../lib/station";
 import { api } from "../lib/data";
 import { feelsLike, todayExtremes, todayPrecip, valueAgo } from "../lib/derive";
 import { tempColor } from "../lib/tempScale";
@@ -23,6 +24,7 @@ function at(t: string | number) {
 export default function Now() {
   const now = useNow(30000);
   const nav = useNavigate();
+  const st = station();
   // posledních 24 h; klíč se mění po 5 min, aby se okno posouvalo
   const slot = Math.floor(now / 300000) * 300000;
   const from = slot - 24 * 3600000;
@@ -36,10 +38,12 @@ export default function Now() {
   const lyQ = useQuery(`lynow:${slot}`, () => api.obs(new Date(lyT - 1200000).toISOString(), new Date(lyT + 1200000).toISOString()), [slot]);
   const pastDaysQ = useQuery(`thisday:${today}`, async () => {
     const out = [];
-    for (let y = Number(today.slice(0, 4)) - 1; y >= 2025; y--) {
+    // stanice měří souvisle: první rok bez záznamu ukončí hledání
+    for (let y = Number(today.slice(0, 4)) - 1; y >= 2010 && out.length < 12; y--) {
       const d = `${y}${today.slice(4)}`;
       const r = await api.daily(d, d);
-      if (r[0]) out.push(r[0]);
+      if (!r[0]) break;
+      out.push(r[0]);
     }
     return out;
   }, [today]);
@@ -85,7 +89,8 @@ export default function Now() {
   return (
     <main className="screen now">
       <header className="now-head">
-        <h1>Chalupa</h1>
+        <h1 className="sr-only">{st.name}</h1>
+        <StationSwitch />
         <p className="updated" aria-live="polite">
           {last ? (offline ? null : <>Aktualizováno<br />{ago(last.obs_time, now)}</>) : obsQ.loading ? "Načítám" : null}
         </p>
@@ -132,11 +137,11 @@ export default function Now() {
       </section>}
 
       {last && (
-        <section className="gauges" aria-label="Přístroje">
+        <section className={st.wind || st.rain ? "gauges" : "gauges two"} aria-label="Přístroje">
           <Barometer p={last.pressure_hpa} p3h={p3h} />
-          <WindRose speed={last.wind_speed_kmh} gust={last.wind_gust_kmh} dir={last.wind_dir_deg} />
+          {st.wind && <WindRose speed={last.wind_speed_kmh} gust={last.wind_gust_kmh} dir={last.wind_dir_deg} />}
           <Hygrometer rh={last.humidity} dew={last.dewpoint_c} />
-          <RainGauge today={rainToday ?? 0} week={week} rate={offline ? null : last.precip_rate_mm} />
+          {st.rain && <RainGauge today={rainToday ?? 0} week={week} rate={offline ? null : last.precip_rate_mm} />}
         </section>
       )}
       {hasUv && last && <p className="muted">UV index {num(last.uv, 0)}</p>}
@@ -156,7 +161,7 @@ export default function Now() {
         <section className="block chart-card forecast-card" aria-label="Předpověď">
           <div className="chart-head"><h3 className="chart-title">Předpověď</h3></div>
           <DayList days={fcQ.data.days} today={today} nowTemp={lastT?.temp_c ?? null} />
-          <p className="fc-source">Model Open-Meteo pro Vendryni, upravený podle měření stanice</p>
+          <p className="fc-source">Model Open-Meteo {st.forPlace}, upravený podle měření stanice</p>
         </section>
       )}
       {fcQ.error && !fcQ.data && <Notice>Předpověď se teď nepodařilo načíst</Notice>}
@@ -176,7 +181,7 @@ export default function Now() {
                   <span className="td-dot" style={{ background: tempColor(d.temp_max) }} />
                 </> : <span className="muted">teplota chybí</span>}
               </span>
-              <span className="td-rain">{(d.precip_mm ?? 0) >= 0.1 ? `${num(d.precip_mm)} mm` : "sucho"}</span>
+              {st.rain && <span className="td-rain">{(d.precip_mm ?? 0) >= 0.1 ? `${num(d.precip_mm)} mm` : "sucho"}</span>}
               <span className="td-go" aria-hidden>›</span>
             </button>
           ))}

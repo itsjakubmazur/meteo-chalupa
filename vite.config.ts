@@ -14,9 +14,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg"],
       manifest: {
-        name: "Meteo Chalupa",
-        short_name: "Chalupa",
-        description: "Počasí ze stanice na chalupě: teď, historie a rekordy",
+        name: "Naše počasí",
+        short_name: "Naše počasí",
+        description: "Počasí z našich stanic na chalupě a v Brně: teď, historie a rekordy",
         lang: "cs",
         start_url: BASE,
         scope: BASE,

@@ -21,7 +21,7 @@ export default function Help() {
           <li>Vyber Přidat na plochu nebo Nainstalovat aplikaci.</li>
           <li>Potvrď Přidat.</li>
         </ol>
-        <p>Ikona Chalupa se pak otevírá jako samostatná appka. Bez internetu ukáže poslední stažená data.</p>
+        <p>Ikona Naše počasí se pak otevírá jako samostatná appka. Bez internetu ukáže poslední stažená data.</p>
         <p><Link to="/">Zpět na Teď</Link></p>
       </section>
     </main>

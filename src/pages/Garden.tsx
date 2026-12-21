@@ -6,7 +6,8 @@ import { addDays, dayLong, num, pragueDay } from "../lib/format";
 import { type CropStatus, type Tip, evaluateCrops, gardenTips, rainSum, soilByDay } from "../lib/garden";
 import { useNow, useQuery } from "../lib/hooks";
 import { frostDates } from "../lib/insights";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { station } from "../lib/station";
 
 const TIP_ICON = { frost: Snowflake, snow: Snowflake, water: Droplet, sun: SunIcon, ok: Check };
 const dl = (d: string) => `${Number(d.slice(8))}. ${Number(d.slice(5, 7))}.`;
@@ -22,6 +23,12 @@ function when(today: string, inDays: number) {
 const plural = (n: number, one: string, few: string, many: string) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
 
 export default function Garden() {
+  // zahradní kalendář je pro chalupu; u jiné stanice záložka není
+  if (!station().garden) return <Navigate to="/" replace />;
+  return <GardenPage />;
+}
+
+function GardenPage() {
   const now = useNow(60000);
   const nav = useNavigate();
   const today = pragueDay(now);

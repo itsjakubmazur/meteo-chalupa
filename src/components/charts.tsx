@@ -10,6 +10,7 @@ import { hourlyPrecip } from "../lib/derive";
 import type { HourFc } from "../lib/forecast";
 import { MONTHS, addDays, clock, dayShort, hourOf, num, pragueDay, temp } from "../lib/format";
 import { useWidth } from "../lib/hooks";
+import { station } from "../lib/station";
 import { gradientStops, tempColor } from "../lib/tempScale";
 import { ChartHead, nearest, useScrub, type Cursor } from "./scrub";
 
@@ -183,7 +184,8 @@ export function TempCurve({
   const times = series.map(timeOf);
   const cseries = (compare ?? []).filter((o) => o.temp_c !== null);
   const ctimes = cseries.map(timeOf);
-  const rain = hourlyPrecip(obs);
+  // stanice bez srážkoměru: jen srážky z předpovědi
+  const rain = station().rain ? hourlyPrecip(obs) : [];
   const lastT = times.length ? times[times.length - 1] : -Infinity;
   const fc = (forecast ?? []).filter((h) => h.t > lastT + 10 * 60000 && h.t <= to);
   const ftimes = fc.map((h) => h.t);
@@ -291,7 +293,7 @@ export function TempCurve({
                 y={rainBottom - (h.precip / rainMax) * (rainBottom - rainTop)} height={(h.precip / rainMax) * (rainBottom - rainTop)} rx={1.5} />
             ))}
             <text x={PAD_L - 8} y={rainTop + 6} textAnchor="end" className="axis-text">mm</text>
-            {!hasRain && (
+            {!hasRain && station().rain && (
               <text x={PAD_L + 4} y={rainBottom - 8} className="axis-text">bez srážek</text>
             )}
             {hourTicks.map((t) => (

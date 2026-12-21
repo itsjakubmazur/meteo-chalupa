@@ -1,7 +1,7 @@
 // Edge Function `meteo-collect`: jediné místo (kromě scripts/probe.ts), které volá WU.
 //
-// POST {"task": "current"}   ručně (cron je od 2026-12-19 vypnutý) → observations/current
-// POST {"task": "rapid"}     každých 15 min (pg_cron)  → observations/all/1day
+// POST {"task": "current"}   každých 10 min (pg_cron)  → observations/current
+// POST {"task": "rapid"}     každých 30 min (pg_cron)  → observations/all/1day
 //                            (1 volání vrátí celých 24 h po 5 min včetně nejnovějšího měření)
 // POST {"task": "backfill"}  každých 5 min v noci       → history/all, den po dni
 // POST {"task": "status"}    bez volání WU, přehled stavu
